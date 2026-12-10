@@ -1,14 +1,11 @@
 <?php
 /**
  * Events API
- * GET    /api/events.php?slug=ilan  → جلب بيانات احتفالية عامة بالـ slug (متاح للزوار)
- * GET    /api/events.php            → جلب بيانات احتفالية المستخدم الحالي (يحتاج تسجيل دخول)
- * POST   /api/events.php            → إنشاء أو تعديل بيانات الاحتفالية (يحتاج تسجيل دخول)
+ * GET    /api/events.php?slug=ilan                  → جلب بيانات احتفالية عامة بالـ slug (بدون كشف المفاجأة قبل انتهاء العد)
+ * GET    /api/events.php?slug=ilan&include_card=1   → جلب صورة البطاقة المخصصة عند الكشف فقط
+ * GET    /api/events.php                            → جلب بيانات احتفالية المستخدم الحالي (يحتاج تسجيل دخول)
+ * POST   /api/events.php                            → إنشاء أو تعديل بيانات الاحتفالية (يحتاج تسجيل دخول)
  */
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 
 require_once 'config.php';
 
@@ -18,12 +15,11 @@ $method = $_SERVER['REQUEST_METHOD'];
 if ($method === 'GET' && isset($_GET['slug'])) {
     $slug = sanitize($_GET['slug']);
 
-    if (empty($slug)) {
+    if ($slug === '') {
         jsonResponse(['error' => 'الرابط المخصص مطلوب'], 400);
     }
 
-    // جلب الاحتفالية ومعلومات حساب المالك للتحقق من صلاحية الاشتراك
-    $stmt = $pdo->prepare("SELECT e.*, u.subscription_status, u.trial_ends_at 
+    $stmt = $pdo->prepare("SELECT e.id, e.user_id, e.slug, e.baby_name, e.sub_baby_name, e.revealed_gender, e.target_date, e.suspense_messages, (e.custom_card_image IS NOT NULL AND e.custom_card_image != '') AS has_custom_card, u.subscription_status, u.trial_ends_at 
         FROM events e 
         JOIN users u ON e.user_id = u.id 
         WHERE e.slug = ?");
@@ -34,21 +30,12 @@ if ($method === 'GET' && isset($_GET['slug'])) {
         jsonResponse(['error' => 'الاحتفالية غير موجودة'], 404);
     }
 
-    // التحقق من انتهاء الفترة التجريبية/الاشتراك وصلاحية الحساب
-    $now = time();
-    $trialEndTs = strtotime($event['trial_ends_at']);
-    
-    // يعتبر منتهي الصلاحية إذا كانت الحالة expired، أو كان (trial أو active) وانتهى الوقت المحدد له
-    $isExpired = $event['subscription_status'] === 'expired' || 
-                 (($event['subscription_status'] === 'trial' || $event['subscription_status'] === 'active') && $trialEndTs <= $now);
-
-    if ($isExpired) {
-        // تحديث الحالة لـ expired في الخلفية
+    if (isEventExpired($event)) {
         if ($event['subscription_status'] !== 'expired') {
             $update = $pdo->prepare("UPDATE users SET subscription_status = 'expired' WHERE id = ?");
             $update->execute([$event['user_id']]);
         }
-        
+
         jsonResponse([
             'success' => false,
             'status' => 'expired',
@@ -56,37 +43,49 @@ if ($method === 'GET' && isset($_GET['slug'])) {
         ]);
     }
 
-    // إرجاع البيانات العامة
-    jsonResponse([
+    $now = time();
+    $targetTs = !empty($event['target_date']) ? strtotime($event['target_date']) : null;
+    $isRevealed = ($targetTs !== null && $targetTs !== false && $now >= $targetTs);
+
+    $response = [
         'success' => true,
-        'id' => $event['id'],
-        'baby_name' => $event['baby_name'],
-        'sub_baby_name' => $event['sub_baby_name'],
-        'revealed_gender' => $event['revealed_gender'],
+        'id' => intval($event['id']),
         'target_date' => $event['target_date'],
-        'admin_pin' => $event['admin_pin'], // مستخدم لتخطي لوحة النتائج محلياً
+        'target_date_iso' => formatTargetDateIso($event['target_date']),
+        'server_time_ms' => (int) round(microtime(true) * 1000),
+        'is_revealed' => $isRevealed,
         'status' => $event['subscription_status'],
         'suspense_messages' => $event['suspense_messages'],
-        'custom_card_image' => $event['custom_card_image']
-    ]);
+        'has_custom_card' => (bool) $event['has_custom_card'],
+    ];
+
+    if ($isRevealed) {
+        $response['baby_name'] = $event['baby_name'];
+        $response['sub_baby_name'] = $event['sub_baby_name'];
+        $response['revealed_gender'] = $event['revealed_gender'];
+
+        if (($_GET['include_card'] ?? '') === '1' && $event['has_custom_card']) {
+            $cardStmt = $pdo->prepare("SELECT custom_card_image FROM events WHERE id = ?");
+            $cardStmt->execute([intval($event['id'])]);
+            $cardRow = $cardStmt->fetch();
+            $response['custom_card_image'] = $cardRow ? $cardRow['custom_card_image'] : '';
+        }
+    }
+
+    jsonResponse($response);
 }
 
 // ============ AUTHENTICATED USER FLOW ============
-// التحقق من تسجيل الدخول للعمليات الأخرى
-if (!isset($_SESSION['user_id'])) {
-    jsonResponse(['error' => 'غير مصرح بالوصول، يرجى تسجيل الدخول'], 401);
-}
-
-$userId = $_SESSION['user_id'];
+$userId = requireAuth();
 
 switch ($method) {
     case 'GET':
-        // جلب بيانات احتفالية المستخدم الحالي
         $stmt = $pdo->prepare("SELECT * FROM events WHERE user_id = ?");
         $stmt->execute([$userId]);
         $event = $stmt->fetch();
-        
+
         if ($event) {
+            $event['target_date_iso'] = formatTargetDateIso($event['target_date']);
             jsonResponse(['success' => true, 'event' => $event]);
         } else {
             jsonResponse(['success' => true, 'event' => null, 'message' => 'لا توجد احتفالية نشطة لهذا الحساب بعد']);
@@ -96,24 +95,31 @@ switch ($method) {
     case 'POST':
         $data = getJsonInput();
 
-        $babyName = sanitize($data['baby_name'] ?? 'لم يُحدد');
-        $subBabyName = sanitize($data['sub_baby_name'] ?? '');
+        $babyName = mb_substr(sanitize($data['baby_name'] ?? 'لم يُحدد'), 0, 100);
+        $subBabyName = mb_substr(sanitize($data['sub_baby_name'] ?? ''), 0, 100);
         $revealedGender = ($data['revealed_gender'] ?? 'girl') === 'boy' ? 'boy' : 'girl';
-        $targetDate = sanitize($data['target_date'] ?? '');
+        $targetDateRaw = trim((string) ($data['target_date'] ?? ''));
         $slug = strtolower(trim(sanitize($data['slug'] ?? '')));
-        $adminPin = sanitize($data['admin_pin'] ?? '2030');
-        $customCardImage = $data['custom_card_image'] ?? '';
+        $adminPin = mb_substr(sanitize($data['admin_pin'] ?? '2030'), 0, 20);
+        $customCardImage = (string) ($data['custom_card_image'] ?? '');
+
+        if (!isValidCustomCardImage($customCardImage)) {
+            jsonResponse(['error' => 'صورة البطاقة المخصصة غير صالحة أو يتجاوز حجمها الحد المسموح (PNG/JPG/WEBP حتى 5MB)'], 400);
+        }
 
         $suspenseMessagesRaw = $data['suspense_messages'] ?? null;
         $suspenseMessages = null;
         if (is_array($suspenseMessagesRaw)) {
             $cleanedMessages = [];
-            foreach ($suspenseMessagesRaw as $msg) {
+            foreach (array_slice($suspenseMessagesRaw, 0, 20) as $msg) {
                 if (isset($msg['text']) && isset($msg['delay'])) {
-                    // Sanitize text but keep emojis (strip_tags only is fine)
-                    $text = htmlspecialchars(strip_tags(trim($msg['text'])), ENT_QUOTES, 'UTF-8');
+                    $text = mb_substr(htmlspecialchars(strip_tags(trim((string) $msg['text'])), ENT_QUOTES, 'UTF-8'), 0, 200);
                     $delay = floatval($msg['delay']);
-                    if (!empty($text) && $delay > 0) {
+                    if ($delay > 100) {
+                        $delay = $delay / 1000;
+                    }
+                    if ($text !== '' && $delay > 0) {
+                        $delay = max(0.5, min(15.0, $delay));
                         $cleanedMessages[] = [
                             'text' => $text,
                             'delay' => $delay
@@ -124,57 +130,60 @@ switch ($method) {
             $suspenseMessages = json_encode($cleanedMessages, JSON_UNESCAPED_UNICODE);
         }
 
-        if (empty($slug)) {
+        if ($slug === '') {
             jsonResponse(['error' => 'الرابط المخصص (Slug) مطلوب'], 400);
         }
 
-        if (!preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
-            jsonResponse(['error' => 'يجب أن يحتوي الرابط المخصص على أحرف إنجليزية وأرقام وعلامات - أو _ فقط'], 400);
+        if (!preg_match('/^[a-zA-Z0-9_-]{2,50}$/', $slug)) {
+            jsonResponse(['error' => 'يجب أن يحتوي الرابط المخصص على أحرف إنجليزية وأرقام وعلامات - أو _ فقط (2 إلى 50 حرفاً)'], 400);
         }
 
-        // التحقق من عدم تكرار الـ Slug مع احتفالية مستخدم آخر
         $stmt = $pdo->prepare("SELECT id FROM events WHERE slug = ? AND user_id != ?");
         $stmt->execute([$slug, $userId]);
         if ($stmt->rowCount() > 0) {
             jsonResponse(['error' => 'هذا الرابط المخصص محجوز بالفعل لاحتفالية أخرى، اختر اسماً آخر'], 400);
         }
 
-        if (empty($targetDate)) {
+        if ($targetDateRaw === '') {
             jsonResponse(['error' => 'تاريخ الكشف والعد التنازلي مطلوب'], 400);
         }
 
-        // التحقق مما إذا كان المستخدم يملك حدثاً بالفعل لتعديله أو إنشاء حدث جديد
+        $ts = strtotime($targetDateRaw);
+        if ($ts === false) {
+            jsonResponse(['error' => 'تاريخ الكشف غير صالح'], 400);
+        }
+        $targetDate = date('Y-m-d H:i:s', $ts);
+
         $stmt = $pdo->prepare("SELECT id FROM events WHERE user_id = ?");
         $stmt->execute([$userId]);
         $existingEvent = $stmt->fetch();
 
         try {
             if ($existingEvent) {
-                // تعديل
                 $update = $pdo->prepare("UPDATE events 
                     SET slug = ?, baby_name = ?, sub_baby_name = ?, revealed_gender = ?, target_date = ?, admin_pin = ?, suspense_messages = ?, custom_card_image = ? 
                     WHERE user_id = ?");
                 $update->execute([$slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $userId]);
-                
+
                 jsonResponse([
                     'success' => true,
                     'message' => 'تم تحديث بيانات الاحتفالية بنجاح!',
-                    'event_id' => $existingEvent['id']
+                    'event_id' => intval($existingEvent['id'])
                 ]);
             } else {
-                // إنشاء جديد
                 $insert = $pdo->prepare("INSERT INTO events (user_id, slug, baby_name, sub_baby_name, revealed_gender, target_date, admin_pin, suspense_messages, custom_card_image) 
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
                 $insert->execute([$userId, $slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage]);
-                
+
                 jsonResponse([
                     'success' => true,
                     'message' => 'تم إنشاء الاحتفالية بنجاح! 🎉',
-                    'event_id' => $pdo->lastInsertId()
+                    'event_id' => intval($pdo->lastInsertId())
                 ]);
             }
         } catch (PDOException $e) {
-            jsonResponse(['error' => 'فشلت معالجة الطلب: ' . $e->getMessage()], 500);
+            error_log('Event save error: ' . $e->getMessage());
+            jsonResponse(['error' => 'فشلت معالجة الطلب، يرجى المحاولة مرة أخرى'], 500);
         }
         break;
 

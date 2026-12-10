@@ -8,29 +8,68 @@ const API_BASE = 'api';
 // ============ EVENT DYNAMICS ============
 const urlParams = new URLSearchParams(window.location.search);
 const eventSlug = urlParams.get('event');
+const encodedSlug = eventSlug ? encodeURIComponent(eventSlug) : '';
 let eventData = null;
+let cachedCustomCardImage = null;
+let serverTimeOffset = 0; // server_time_ms - Date.now()
+let lastChatId = 0;
+let lastReactionId = 0;
+let isPollingActive = false;
 
 if (!eventSlug) {
     window.location.href = 'landing.html';
+}
+
+const STORAGE_KEYS = {
+    presence: `presenceSessionId_${eventSlug}`,
+    prediction: `celebPrediction_${eventSlug}`,
+    visitor: `celebVisitor_${eventSlug}`,
+    chatSender: `chatSenderId_${eventSlug}`
+};
+
+function escapeHTML(str) {
+    return String(str ?? '').replace(/[&<>'"]/g, tag => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        "'": '&#39;',
+        '"': '&quot;'
+    }[tag] || tag));
+}
+
+function parseTargetDate(dateStr, isoStr) {
+    if (isoStr) {
+        const isoDate = new Date(isoStr);
+        if (!isNaN(isoDate.getTime())) return isoDate;
+    }
+    if (!dateStr) return new Date(Date.now() + 3600000);
+    // Safari-safe ISO conversion from "YYYY-MM-DD HH:MM:SS"
+    const normalized = String(dateStr).trim().replace(' ', 'T');
+    const parsed = new Date(normalized);
+    if (!isNaN(parsed.getTime())) return parsed;
+    return new Date(Date.now() + 3600000);
+}
+
+function getSyncedNow() {
+    return Date.now() + serverTimeOffset;
 }
 
 // ============ LIVE PRESENCE (VIEWERS COUNT) ============
 const liveViewersBadge = document.getElementById('liveViewersBadge');
 const liveViewersCount = document.getElementById('liveViewersCount');
 
-let mySessionId = localStorage.getItem('presenceSessionId');
+let mySessionId = localStorage.getItem(STORAGE_KEYS.presence);
 if (!mySessionId) {
     mySessionId = 'sess_' + Math.random().toString(36).substr(2, 12);
-    localStorage.setItem('presenceSessionId', mySessionId);
+    localStorage.setItem(STORAGE_KEYS.presence, mySessionId);
 }
 
 function startPresenceTracking() {
-    if (!liveViewersBadge || !liveViewersCount) return;
+    if (!liveViewersBadge || !liveViewersCount || !encodedSlug) return;
 
-    // Send heartbeat to register presence
     async function sendHeartbeat() {
         try {
-            await fetch(`${API_BASE}/presence.php?slug=${eventSlug}`, {
+            await fetch(`${API_BASE}/presence.php?slug=${encodedSlug}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ sessionId: mySessionId })
@@ -40,35 +79,17 @@ function startPresenceTracking() {
         }
     }
 
-    // Poll viewer count
-    async function fetchViewerCount() {
-        try {
-            const res = await fetch(`${API_BASE}/presence.php?slug=${eventSlug}`);
-            const data = await res.json();
-            const count = data.count || 0;
-            liveViewersCount.textContent = String(count);
-            liveViewersBadge.style.display = 'inline-flex';
-        } catch (e) {
-            console.log('Presence count error:', e);
-        }
-    }
-
-    // Initial heartbeat and count
     sendHeartbeat();
-    fetchViewerCount();
+    setInterval(sendHeartbeat, 25000);
 
-    // Regular heartbeat every 15 seconds
-    setInterval(sendHeartbeat, 15000);
-    // Poll count every 10 seconds
-    setInterval(fetchViewerCount, 10000);
-
-    // Cleanup on page leave
-    window.addEventListener('pagehide', () => {
-        navigator.sendBeacon(`${API_BASE}/presence.php?slug=${eventSlug}&session=${mySessionId}`, '');
-    });
-    window.addEventListener('beforeunload', () => {
-        navigator.sendBeacon(`${API_BASE}/presence.php?slug=${eventSlug}&session=${mySessionId}`, '');
-    });
+    function leavePresence() {
+        navigator.sendBeacon(
+            `${API_BASE}/presence.php?slug=${encodedSlug}&action=leave&session=${encodeURIComponent(mySessionId)}`,
+            ''
+        );
+    }
+    window.addEventListener('pagehide', leavePresence);
+    window.addEventListener('beforeunload', leavePresence);
 }
 
 // Suspense messages - dramatic & teasing (default)
@@ -116,6 +137,9 @@ const suspenseText = document.getElementById('suspenseText');
 
 const revealName = document.getElementById('revealName');
 
+const adminPanel = document.getElementById('adminPanel');
+const targetDateInput = document.getElementById('targetDateInput');
+const saveTargetBtn = document.getElementById('saveTargetBtn');
 const closeAdminBtn = document.getElementById('closeAdminBtn');
 
 const heartbeatSnd = document.getElementById('heartbeatSnd');
@@ -124,14 +148,12 @@ const cheerSnd = document.getElementById('cheerSnd');
 const suspenseMusic = document.getElementById('suspenseMusic');
 const countdownSnd = document.getElementById('countdownSnd');
 
-
 const boyPercent = document.getElementById('boyPercent');
 const boyFill = document.getElementById('boyFill');
 const girlPercent = document.getElementById('girlPercent');
 const girlFill = document.getElementById('girlFill');
 
 const balloonContainer = document.getElementById('balloonContainer');
-const balloon = document.getElementById('balloon');
 const revealContent = document.getElementById('revealContent');
 
 // ============ LIVE CHAT DOM ============
@@ -143,13 +165,19 @@ const chatToggleBtn = document.getElementById('chatToggleBtn');
 
 // ============ AUDIO ENGINE ============
 let isAudioUnlocked = false;
+const audioUnlockResolvers = [];
 const audioOverlay = document.getElementById('audioOverlay');
 const activateAudioBtn = document.getElementById('activateAudioBtn');
 
 async function unlockAudio() {
-    if (isAudioUnlocked) return;
-    
-    // 1. Prepare other sounds silently
+    if (isAudioUnlocked) {
+        while (audioUnlockResolvers.length > 0) {
+            const resolve = audioUnlockResolvers.shift();
+            resolve();
+        }
+        return;
+    }
+
     const otherSounds = [heartbeatSnd, cheerSnd, popSnd, countdownSnd];
     for (const s of otherSounds) {
         if (s) {
@@ -163,16 +191,13 @@ async function unlockAudio() {
             }
         }
     }
-    
-    // 2. Mark as unlocked
+
     isAudioUnlocked = true;
-    audioOverlay.style.display = 'none';
-    
-    // 3. Show sound toggle
+    if (audioOverlay) audioOverlay.style.display = 'none';
+
     const soundToggle = document.getElementById('soundToggle');
     if (soundToggle) soundToggle.style.display = 'flex';
-    
-    // 4. Finally, start the suspense music separately
+
     if (suspenseMusic) {
         try {
             suspenseMusic.muted = false;
@@ -182,14 +207,16 @@ async function unlockAudio() {
             console.log("Music play error:", e);
         }
     }
+
+    while (audioUnlockResolvers.length > 0) {
+        const resolve = audioUnlockResolvers.shift();
+        resolve();
+    }
 }
-
-
 
 if (activateAudioBtn) {
     activateAudioBtn.onclick = () => unlockAudio();
 }
-
 
 // ============ FULLSCREEN & SOUND TOGGLE ============
 const fullscreenBtn = document.getElementById('fullscreenBtn');
@@ -203,9 +230,7 @@ if (fullscreenBtn) {
 
         if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.mozFullScreenElement && !document.msFullscreenElement) {
             if (requestFs) {
-                requestFs.call(docEl).catch(err => {
-                    console.log(`Error: ${err.message}`);
-                });
+                requestFs.call(docEl).catch(err => console.log(`Error: ${err.message}`));
                 fullscreenBtn.querySelector('.icon').textContent = '❐';
             } else {
                 alert("عذراً، خاصية ملء الشاشة غير مدعومة في متصفح الآيفون. يرجى استخدام خاصية 'إضافة إلى الشاشة الرئيسية' (Add to Home Screen) من قائمة المشاركة للحصول على تجربة كاملة.");
@@ -219,7 +244,6 @@ if (fullscreenBtn) {
     };
 }
 
-
 if (soundToggle) {
     soundToggle.onclick = () => {
         const isMuted = suspenseMusic.muted;
@@ -231,73 +255,136 @@ if (soundToggle) {
     };
 }
 
-
-// Crowd Voice Effect (Simulated)
-function speakNumber(n) {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    
-    // Main Voice
-    const u1 = new SpeechSynthesisUtterance(n.toString());
-    u1.lang = 'ar-SA'; u1.rate = 1.7; u1.pitch = 1.0;
-    window.speechSynthesis.speak(u1);
-    
-    // Crowd voices (delay & pitch variants)
-    setTimeout(() => {
-        const u2 = new SpeechSynthesisUtterance(n.toString());
-        u2.lang = 'ar-SA'; u2.rate = 1.5; u2.pitch = 0.8; u2.volume = 0.6;
-        window.speechSynthesis.speak(u2);
-    }, 50);
-}
-
-
-
+// ============ STATE & UNIFIED POLLING ============
 let selectedGender = null;
 let countdownInterval = null;
-let isSuspenseStarted = false; // Prevent double execution
-let globalTargetDate = new Date(Date.now() + 3600000); // Default fallback
+let isSuspenseStarted = false;
+let globalTargetDate = new Date(Date.now() + 3600000);
+let currentTargetDateRaw = null;
 
-// Fetch target date and live configurations from API and poll for updates
-async function fetchTargetDate() {
+function renderStats(stats) {
+    if (!stats || !boyPercent || !boyFill || !girlPercent || !girlFill) return;
+    const total = parseInt(stats.total) || 0;
+    const boys = parseInt(stats.boys) || 0;
+
+    if (total === 0) {
+        boyPercent.textContent = '0%';
+        boyFill.style.width = '0%';
+        girlPercent.textContent = '0%';
+        girlFill.style.width = '0%';
+        return;
+    }
+
+    const boyP = Math.round((boys / total) * 100);
+    const girlP = 100 - boyP;
+
+    boyPercent.textContent = `${boyP}%`;
+    boyFill.style.width = `${boyP}%`;
+    girlPercent.textContent = `${girlP}%`;
+    girlFill.style.width = `${girlP}%`;
+}
+
+function updateRevealNamesIfNeeded() {
+    if (!revealPage || !revealPage.classList.contains('active') || !revealName) return;
+
+    let mainNode = revealName.querySelector('.main-name-reveal');
+    let subNode = revealName.querySelector('.sub-name-reveal');
+    if (!mainNode || !subNode) {
+        revealName.innerHTML = '';
+        mainNode = document.createElement('div');
+        mainNode.className = 'main-name-reveal';
+        subNode = document.createElement('div');
+        subNode.className = 'sub-name-reveal';
+        revealName.appendChild(mainNode);
+        revealName.appendChild(subNode);
+    }
+
+    if (mainNode.textContent.trim() !== MAIN_BABY_NAME) {
+        mainNode.textContent = MAIN_BABY_NAME;
+    }
+    if (subNode.textContent.trim() !== SUB_BABY_NAME) {
+        subNode.textContent = SUB_BABY_NAME;
+    }
+}
+
+async function pollAll() {
+    if (!encodedSlug) return;
     try {
-        const res = await fetch(`${API_BASE}/events.php?slug=${eventSlug}`);
+        const res = await fetch(`${API_BASE}/poll.php?slug=${encodedSlug}&after_chat=${lastChatId}&after_reaction=${lastReactionId}`);
         const data = await res.json();
-        if (data.success) {
-            eventData = data;
-            
-            // Normalize names by trimming whitespace and handling null/undefined safely
-            MAIN_BABY_NAME = (eventData.baby_name || "").trim();
-            SUB_BABY_NAME = (eventData.sub_baby_name || "").trim();
-            globalTargetDate = new Date(eventData.target_date);
-            
-            // Apply any live updates to gender styling dynamically
-            applyGenderStyles();
-            
-            // Restart countdown with new date if it's already running
+
+        if (!data.success) {
+            if (data.status === 'expired') {
+                showExpiredOverlay();
+            }
+            return;
+        }
+
+        if (typeof data.server_time_ms === 'number') {
+            serverTimeOffset = data.server_time_ms - Date.now();
+        }
+
+        // Update viewer badge
+        if (liveViewersBadge && liveViewersCount && typeof data.viewers === 'number') {
+            liveViewersCount.textContent = String(data.viewers);
+            liveViewersBadge.style.display = 'inline-flex';
+        }
+
+        // Update stats
+        if (data.stats) {
+            renderStats(data.stats);
+        }
+
+        // Append chat messages
+        if (Array.isArray(data.chat)) {
+            data.chat.forEach(msg => {
+                const msgId = parseInt(msg.id) || 0;
+                if (msgId > lastChatId) {
+                    addMessageToUI(msg);
+                    lastChatId = msgId;
+                }
+            });
+        }
+
+        // Spawn reactions
+        if (Array.isArray(data.reactions)) {
+            data.reactions.forEach(r => {
+                const rId = parseInt(r.id) || 0;
+                if (rId > lastReactionId) {
+                    spawnFloatingEmoji(r.emoji);
+                    lastReactionId = rId;
+                }
+            });
+        }
+
+        // Check if target_date changed
+        if (data.target_date !== currentTargetDateRaw) {
+            currentTargetDateRaw = data.target_date;
+            globalTargetDate = parseTargetDate(data.target_date, data.target_date_iso);
             if (countdownPage.classList.contains('active')) {
                 clearInterval(countdownInterval);
                 startCountdown();
             }
+        }
 
-            // Dynamically update the names on screen only if they actually changed (to prevent animation re-triggers)
-            if (revealPage && revealPage.classList.contains('active') && revealName) {
-                const currentMainNode = revealName.querySelector('.main-name-reveal');
-                const currentSubNode = revealName.querySelector('.sub-name-reveal');
-                
-                const currentMain = currentMainNode ? currentMainNode.textContent.trim() : '';
-                const currentSub = currentSubNode ? currentSubNode.textContent.trim() : '';
-                
-                if (currentMain !== MAIN_BABY_NAME || currentSub !== SUB_BABY_NAME) {
-                    revealName.innerHTML = `
-                        <div class="main-name-reveal">${MAIN_BABY_NAME}</div>
-                        <div class="sub-name-reveal">${SUB_BABY_NAME}</div>
-                    `;
-                }
-            }
+        // Apply reveal data once server confirms time has reached target_date
+        if (data.is_revealed && data.reveal) {
+            eventData = { ...(eventData || {}), ...data.reveal, is_revealed: true };
+            MAIN_BABY_NAME = (data.reveal.baby_name || '').trim();
+            SUB_BABY_NAME = (data.reveal.sub_baby_name || '').trim();
+            applyGenderStyles();
+            updateRevealNamesIfNeeded();
         }
     } catch (e) {
-        console.log('Failed to fetch live updates:', e);
+        console.log('Unified poll error:', e);
     }
+}
+
+function startUnifiedPolling() {
+    if (isPollingActive) return;
+    isPollingActive = true;
+    pollAll();
+    setInterval(pollAll, 3000);
 }
 
 // ============ PARTICLE BACKGROUND ============
@@ -323,7 +410,7 @@ function createParticles() {
             speedX: (Math.random() - 0.5) * 0.5,
             speedY: (Math.random() - 0.5) * 0.5,
             opacity: Math.random() * 0.4 + 0.1,
-            hue: Math.random() * 60 + 280 // purple-pink range
+            hue: Math.random() * 60 + 280
         });
     }
 }
@@ -343,7 +430,6 @@ function drawParticles() {
         if (p.y < 0) p.y = canvas.height;
         if (p.y > canvas.height) p.y = 0;
     });
-    // Draw connections
     for (let i = 0; i < particles.length; i++) {
         for (let j = i + 1; j < particles.length; j++) {
             const dx = particles[i].x - particles[j].x;
@@ -381,12 +467,10 @@ enterBtn.addEventListener('click', () => {
     if (!selectedGender) return;
     const name = visitorName.value.trim() || 'زائر';
 
-    // Save prediction locally
-    localStorage.setItem('celebPrediction', selectedGender);
-    localStorage.setItem('celebVisitor', name);
+    localStorage.setItem(STORAGE_KEYS.prediction, selectedGender);
+    localStorage.setItem(STORAGE_KEYS.visitor, name);
 
-    // Save prediction to API
-    fetch(`${API_BASE}/predictions.php?slug=${eventSlug}`, {
+    fetch(`${API_BASE}/predictions.php?slug=${encodedSlug}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -396,90 +480,26 @@ enterBtn.addEventListener('click', () => {
         })
     }).catch(e => console.log('Save prediction error:', e));
 
-    // Show prediction label
     yourPredLabel.textContent = selectedGender === 'boy' ? '👦 ولد' : '👧 بنت';
     yourPredLabel.className = 'pred-badge ' + selectedGender;
 
-    // Navigate to countdown
     goToPage('countdown');
     startCountdown();
+    startUnifiedPolling();
 
-    // Start background tasks
-    updateLiveStats();
-    listenForReactions();
-
-    // Unlock audio (browsers need interaction)
     suspenseMusic.volume = 0.2;
     heartbeatSnd.volume = 0.4;
 });
 
-// ============ IDEA 1: LIVE STATS ============
-function updateLiveStats() {
-    // Avoid registering multiple polling if user comes back using localStorage
-    if (updateLiveStats._listening) return;
-    updateLiveStats._listening = true;
-
-    async function fetchStats() {
-        try {
-            const res = await fetch(`${API_BASE}/predictions.php?slug=${eventSlug}&count=1`);
-            const data = await res.json();
-            const total = parseInt(data.total) || 0;
-            const boys = parseInt(data.boys) || 0;
-
-            if (total === 0) {
-                boyPercent.textContent = '0%';
-                boyFill.style.width = '0%';
-                girlPercent.textContent = '0%';
-                girlFill.style.width = '0%';
-                return;
-            }
-
-            const boyP = Math.round((boys / total) * 100);
-            const girlP = 100 - boyP;
-
-            boyPercent.textContent = `${boyP}%`;
-            boyFill.style.width = `${boyP}%`;
-            girlPercent.textContent = `${girlP}%`;
-            girlFill.style.width = `${girlP}%`;
-        } catch (e) {
-            console.log('Stats poll error:', e);
-        }
-    }
-    fetchStats();
-    setInterval(fetchStats, 5000);
-}
-
-
-// ============ IDEA 3: LIVE REACTIONS ============
+// ============ LIVE REACTIONS ============
 function sendReaction(emoji) {
-    // Spawn floating emoji locally instantly for immediate response!
     spawnFloatingEmoji(emoji);
 
-    fetch(`${API_BASE}/reactions.php?slug=${eventSlug}`, {
+    fetch(`${API_BASE}/reactions.php?slug=${encodedSlug}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ emoji: emoji })
     }).catch(e => console.log('Reaction error:', e));
-}
-
-let lastReactionId = 0;
-function listenForReactions() {
-    async function pollReactions() {
-        try {
-            const res = await fetch(`${API_BASE}/reactions.php?slug=${eventSlug}&after=${lastReactionId}`);
-            const reactions = await res.json();
-            if (Array.isArray(reactions)) {
-                reactions.forEach(r => {
-                    spawnFloatingEmoji(r.emoji);
-                    if (r.id > lastReactionId) lastReactionId = r.id;
-                });
-            }
-        } catch (e) {
-            console.log('Reactions poll error:', e);
-        }
-    }
-    pollReactions();
-    setInterval(pollReactions, 1000); // Poll every 1 second for super live response
 }
 
 function spawnFloatingEmoji(emoji) {
@@ -490,9 +510,6 @@ function spawnFloatingEmoji(emoji) {
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 4000);
 }
-
-
-
 
 // ============ PAGE NAVIGATION ============
 function goToPage(name) {
@@ -505,9 +522,8 @@ function goToPage(name) {
     }[name];
     if (page) page.classList.add('active');
 
-    // Show live chat on countdown and reveal pages
-    if(liveChatWrapper) {
-        if(name === 'countdown' || name === 'reveal') {
+    if (liveChatWrapper) {
+        if (name === 'countdown' || name === 'reveal') {
             liveChatWrapper.classList.add('visible');
         } else {
             liveChatWrapper.classList.remove('visible');
@@ -522,90 +538,46 @@ if (chatToggleBtn && liveChatWrapper) {
     });
 }
 
-let mySenderId = localStorage.getItem('chatSenderId');
+let mySenderId = localStorage.getItem(STORAGE_KEYS.chatSender);
 if (!mySenderId) {
     mySenderId = 'user_' + Math.random().toString(36).substr(2, 9);
-    localStorage.setItem('chatSenderId', mySenderId);
+    localStorage.setItem(STORAGE_KEYS.chatSender, mySenderId);
+}
+
+function addMessageToUI(msg) {
+    if (!liveChatMessages) return;
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'chat-message';
+
+    if (msg.sender_id === mySenderId) {
+        msgDiv.classList.add('self');
+    }
+
+    const senderSpan = document.createElement('span');
+    senderSpan.className = 'msg-sender';
+    senderSpan.textContent = msg.name || 'زائر';
+
+    const textSpan = document.createElement('span');
+    textSpan.className = 'msg-text';
+    textSpan.textContent = msg.text || '';
+
+    msgDiv.appendChild(senderSpan);
+    msgDiv.appendChild(textSpan);
+
+    liveChatMessages.appendChild(msgDiv);
+    liveChatMessages.scrollTop = liveChatMessages.scrollHeight;
 }
 
 function initLiveChat() {
     if (!liveChatMessages) return;
 
-    let lastChatId = 0;
-    let isInitialLoad = true;
-
-    function escapeHTML(str) {
-        return String(str).replace(/[&<>'"]/g, 
-            tag => ({
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                "'": '&#39;',
-                '"': '&quot;'
-            }[tag] || tag)
-        );
-    }
-
-    function addMessageToUI(msg) {
-        const msgDiv = document.createElement('div');
-        msgDiv.className = 'chat-message';
-        
-        const isMe = msg.sender_id === mySenderId;
-        if (isMe) msgDiv.classList.add('self');
-        
-        msgDiv.innerHTML = `
-            <span class="msg-sender">${escapeHTML(msg.name)}</span>
-            <span class="msg-text">${escapeHTML(msg.text)}</span>
-        `;
-        
-        liveChatMessages.appendChild(msgDiv);
-        liveChatMessages.scrollTop = liveChatMessages.scrollHeight;
-    }
-
-    // Initial load of last 50 messages
-    async function loadMessages() {
-        try {
-            const res = await fetch(`${API_BASE}/chat.php?slug=${eventSlug}`);
-            const messages = await res.json();
-            if (Array.isArray(messages)) {
-                messages.forEach(msg => {
-                    addMessageToUI(msg);
-                    if (parseInt(msg.id) > lastChatId) lastChatId = parseInt(msg.id);
-                });
-            }
-            isInitialLoad = false;
-        } catch (e) {
-            console.log('Chat load error:', e);
-        }
-    }
-
-    // Poll for new messages
-    async function pollNewMessages() {
-        if (isInitialLoad) return;
-        try {
-            const res = await fetch(`${API_BASE}/chat.php?slug=${eventSlug}&after=${lastChatId}`);
-            const messages = await res.json();
-            if (Array.isArray(messages)) {
-                messages.forEach(msg => {
-                    addMessageToUI(msg);
-                    if (parseInt(msg.id) > lastChatId) lastChatId = parseInt(msg.id);
-                });
-            }
-        } catch (e) {
-            console.log('Chat poll error:', e);
-        }
-    }
-
-    loadMessages();
-    setInterval(pollNewMessages, 1000); // Poll every 1 second for instant chat messages
-    
     function sendChatMessage() {
         const text = liveChatInput.value.trim();
         if (!text) return;
-        
-        const myName = localStorage.getItem('celebVisitor') || 'زائر';
-        
-        fetch(`${API_BASE}/chat.php?slug=${eventSlug}`, {
+
+        const myName = localStorage.getItem(STORAGE_KEYS.visitor) || 'زائر';
+
+        fetch(`${API_BASE}/chat.php?slug=${encodedSlug}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -614,15 +586,13 @@ function initLiveChat() {
                 senderId: mySenderId
             })
         })
-        .then(() => {
-            pollNewMessages();
-        })
+        .then(() => pollAll())
         .catch(e => console.log('Chat send error:', e));
-        
+
         liveChatInput.value = '';
     }
-    
-    if(liveChatSendBtn && liveChatInput) {
+
+    if (liveChatSendBtn && liveChatInput) {
         liveChatSendBtn.addEventListener('click', sendChatMessage);
         liveChatInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') sendChatMessage();
@@ -630,16 +600,14 @@ function initLiveChat() {
     }
 }
 
-// Call initLiveChat once
 initLiveChat();
 
 // ============ COUNTDOWN ============
 function startCountdown() {
     const target = globalTargetDate;
-    const totalDuration = 1000 * 60 * 60 * 24; // Use 24h as a base for the excitement bar max width
 
     function update() {
-        const now = Date.now();
+        const now = getSyncedNow();
         const diff = target.getTime() - now;
 
         if (diff <= 0) {
@@ -649,8 +617,6 @@ function startCountdown() {
             cdMinutes.textContent = '00';
             cdSeconds.textContent = '00';
 
-
-            // Go to suspense only once
             if (!isSuspenseStarted) {
                 isSuspenseStarted = true;
                 setTimeout(() => startSuspense(), 1000);
@@ -667,10 +633,7 @@ function startCountdown() {
         cdHours.textContent = String(hours).padStart(2, '0');
         cdMinutes.textContent = String(minutes).padStart(2, '0');
         cdSeconds.textContent = String(seconds).padStart(2, '0');
-
-        // Countdown update finished
     }
-
 
     update();
     countdownInterval = setInterval(update, 1000);
@@ -682,51 +645,63 @@ function wrapEmojis(text) {
     try {
         const regex = /(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/gu;
         return text.replace(regex, `<span class="emoji-fix">$1</span>`);
-    } catch(e) {
+    } catch (e) {
         return text;
     }
 }
 
+async function fetchRevealPayloadIfNeeded() {
+    if (eventData && eventData.revealed_gender && MAIN_BABY_NAME) {
+        return true;
+    }
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+            const res = await fetch(`${API_BASE}/events.php?slug=${encodedSlug}`);
+            const data = await res.json();
+            if (data.success && data.is_revealed && data.revealed_gender) {
+                eventData = { ...(eventData || {}), ...data };
+                MAIN_BABY_NAME = (data.baby_name || '').trim();
+                SUB_BABY_NAME = (data.sub_baby_name || '').trim();
+                return true;
+            }
+        } catch (e) {
+            console.log('Reveal fetch attempt error:', e);
+        }
+        await new Promise(r => setTimeout(r, 1000));
+    }
+    return false;
+}
+
 async function startSuspense() {
-    // Force user to activate sound before seeing the suspense
     if (!isAudioUnlocked) {
         audioOverlay.style.display = 'flex';
-        // Wait for user to click activateAudioBtn
         await new Promise(resolve => {
-            const originalUnlock = unlockAudio;
-            unlockAudio = function() {
-                originalUnlock();
-                resolve();
-            };
+            audioUnlockResolvers.push(resolve);
         });
     }
 
     goToPage('suspense');
-    
-    // Explicitly loop and play the suspense music at premium volume
+
     if (suspenseMusic) {
         try {
             suspenseMusic.loop = true;
-            suspenseMusic.volume = 0.5; // Clear and premium volume
+            suspenseMusic.volume = 0.5;
             suspenseMusic.play().catch(() => {});
         } catch (e) {
             console.log("Music play error in suspense:", e);
         }
     }
 
-
-    // Play suspense heartbeat animation
     document.body.style.animation = 'none';
 
-    // Build the dynamic final array of teaser sentences + countdown
     let introMessages = DEFAULT_INTRO_MESSAGES;
     if (eventData && eventData.suspense_messages) {
         try {
             const parsed = JSON.parse(eventData.suspense_messages);
             if (Array.isArray(parsed) && parsed.length > 0) {
-                // Map the stored delay (in seconds or ms) safely
                 introMessages = parsed.map(msg => ({
-                    text: msg.text,
+                    text: escapeHTML(msg.text),
                     delay: (msg.delay > 100) ? msg.delay : (msg.delay * 1000)
                 }));
             }
@@ -737,44 +712,34 @@ async function startSuspense() {
     const finalMessages = [...introMessages, ...COUNTDOWN_MESSAGES];
 
     for (let i = 0; i < finalMessages.length; i++) {
-        let msg = finalMessages[i];
-        // Automatically wrap emojis inside custom typed sentences to preserve their rich color details
+        const msg = finalMessages[i];
         suspenseText.innerHTML = wrapEmojis(msg.text);
-        if (heartbeatSnd) { heartbeatSnd.currentTime = 0; heartbeatSnd.play().catch(() => {}); }
+        if (heartbeatSnd) {
+            heartbeatSnd.currentTime = 0;
+            heartbeatSnd.play().catch(() => {});
+        }
 
-
-        // Alternate color mode (once pink, once blue)
         if (i % 2 === 0) {
             suspenseText.classList.remove('blue-mode');
         } else {
             suspenseText.classList.add('blue-mode');
         }
 
-        // Add smooth cinematic animation
         suspenseText.style.animation = 'none';
-        void suspenseText.offsetWidth; // trigger reflow
+        void suspenseText.offsetWidth;
 
-        // Shake effect for countdown numbers
         if (msg.text.includes('huge-countdown')) {
-            // Stop the suspense background music as soon as the countdown starts
             if (suspenseMusic) {
-                try {
-                    suspenseMusic.pause();
-                } catch (e) {
-                    console.log("Error pausing suspense music:", e);
-                }
+                try { suspenseMusic.pause(); } catch (e) {}
             }
             const n = msg.text.replace(/[^0-9]/g, '');
-            if (n === "10") {
+            if (n === "10" && countdownSnd) {
                 countdownSnd.play().catch(() => {});
             }
             suspenseText.style.animation = 'popTextNumber 1s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
             document.body.style.animation = 'shake 0.3s ease';
-            // speakNumber(n); // Disabled to avoid double voice
             setTimeout(() => { document.body.style.animation = ''; }, 300);
-
         } else {
-            // Adapt animation length dynamically to match teaser delay
             const animSec = (msg.delay / 1000).toFixed(1);
             suspenseText.style.animation = `popTextSentence ${animSec}s ease-in-out forwards`;
         }
@@ -782,13 +747,13 @@ async function startSuspense() {
         await new Promise(r => setTimeout(r, msg.delay));
     }
 
-    suspenseMusic.pause();
-    heartbeatSnd.pause();
+    if (suspenseMusic) suspenseMusic.pause();
+    if (heartbeatSnd) heartbeatSnd.pause();
+
+    await fetchRevealPayloadIfNeeded();
     startReveal();
 }
 
-
-// Add shake keyframe dynamically
 const shakeStyle = document.createElement('style');
 shakeStyle.textContent = `
     @keyframes shake {
@@ -801,72 +766,84 @@ document.head.appendChild(shakeStyle);
 
 // ============ GRAND REVEAL ============
 function startReveal() {
+    applyGenderStyles();
     goToPage('reveal');
-    
-    // Hide balloon (Idea 6) and show reveal content immediately
+
+    if (MAIN_BABY_NAME) {
+        document.title = `🎀 احتفالية الكشف | ${MAIN_BABY_NAME}`;
+    }
+
     balloonContainer.style.display = 'none';
     revealContent.style.display = 'block';
 
-    // Play reveal sounds automatically
-    popSnd.play().catch(() => {});
-    cheerSnd.play().catch(() => {});
-    
-    // Animate the whole name
-    revealName.innerHTML = `
-        <div class="main-name-reveal">${MAIN_BABY_NAME}</div>
-        <div class="sub-name-reveal">${SUB_BABY_NAME}</div>
-    `;
+    if (popSnd) popSnd.play().catch(() => {});
+    if (cheerSnd) cheerSnd.play().catch(() => {});
+
+    revealName.innerHTML = '';
+    const mainDiv = document.createElement('div');
+    mainDiv.className = 'main-name-reveal';
+    mainDiv.textContent = MAIN_BABY_NAME;
+
+    const subDiv = document.createElement('div');
+    subDiv.className = 'sub-name-reveal';
+    subDiv.textContent = SUB_BABY_NAME;
+
+    revealName.appendChild(mainDiv);
+    revealName.appendChild(subDiv);
     revealName.style.opacity = '1';
 
-    // Start confetti
     launchConfetti();
-
-    // Load and show visitor predictions
     showVisitorPredictions();
 }
 
-
-// ============ IDEA 5: SHARE CARD ============
-function downloadCard() {
-    // If a custom card image was uploaded by the admin, download it directly!
-    if (eventData && eventData.custom_card_image && eventData.custom_card_image.trim() !== '') {
-        const link = document.createElement('a');
-        link.download = `baby-reveal-${MAIN_BABY_NAME || 'memory'}.png`;
-        link.href = eventData.custom_card_image;
-        link.click();
-        return;
+// ============ SHARE CARD ============
+async function downloadCard() {
+    if (eventData && eventData.has_custom_card) {
+        if (!cachedCustomCardImage) {
+            try {
+                const res = await fetch(`${API_BASE}/events.php?slug=${encodedSlug}&include_card=1`);
+                const data = await res.json();
+                if (data.success && data.custom_card_image) {
+                    cachedCustomCardImage = data.custom_card_image;
+                }
+            } catch (e) {
+                console.error('Failed to fetch custom card image:', e);
+            }
+        }
+        if (cachedCustomCardImage && cachedCustomCardImage.trim() !== '') {
+            const link = document.createElement('a');
+            link.download = `baby-reveal-${MAIN_BABY_NAME || 'memory'}.png`;
+            link.href = cachedCustomCardImage;
+            link.click();
+            return;
+        }
     }
 
     const area = document.getElementById('souvenirCard');
     const btn = document.querySelector('.share-btn');
-    
-    // Preparation for clean capture
-    btn.style.display = 'none';
-    
-    // Set date
-    const d = new Date();
-    document.getElementById('cardDate').textContent = `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
 
-    // Capture using better settings for RTL and Arabic
+    if (btn) btn.style.display = 'none';
+
+    const d = new Date();
+    document.getElementById('cardDate').textContent = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+
     html2canvas(area, {
         backgroundColor: null,
-        scale: 3, // High quality
+        scale: 3,
         useCORS: true,
         allowTaint: true,
-        letterRendering: false, // Helps with some Arabic issues
+        letterRendering: false
     }).then(canvas => {
         const link = document.createElement('a');
         link.download = `baby-reveal-${MAIN_BABY_NAME || 'memory'}.png`;
         link.href = canvas.toDataURL('image/png');
         link.click();
-        btn.style.display = 'block';
+        if (btn) btn.style.display = 'block';
     }).catch(err => {
         console.error("Capture Error:", err);
-        btn.style.display = 'block';
+        if (btn) btn.style.display = 'block';
     });
 }
-
-
 
 // ============ VISITOR PREDICTIONS ============
 async function showVisitorPredictions() {
@@ -875,39 +852,36 @@ async function showVisitorPredictions() {
     revealPage.appendChild(container);
 
     try {
-        const res = await fetch(`${API_BASE}/predictions.php?slug=${eventSlug}`);
+        const res = await fetch(`${API_BASE}/predictions.php?slug=${encodedSlug}`);
         const entries = await res.json();
         if (!Array.isArray(entries) || entries.length === 0) return;
 
-        // Sort by timestamp (newest first)
         entries.sort((a, b) => (parseInt(b.timestamp) || 0) - (parseInt(a.timestamp) || 0));
-        
+
         entries.forEach((pred, index) => {
             setTimeout(() => {
                 const bubble = document.createElement('div');
                 const isBoy = pred.gender === 'boy';
-                bubble.className = `pred-bubble ${pred.gender}`;
-                
-                // Random scale for variety
-                const scale = Math.random() * 0.3 + 0.85; // 0.85 to 1.15
+                bubble.className = `pred-bubble ${pred.gender === 'boy' ? 'boy' : 'girl'}`;
+
+                const scale = Math.random() * 0.3 + 0.85;
                 bubble.style.transform = `scale(${scale})`;
-                
+
                 bubble.innerHTML = `
                     <div class="bubble-icon">${isBoy ? '👦' : '👧'}</div>
                     <div class="bubble-content">
-                        <span class="bubble-name">${pred.name}</span>
+                        <span class="bubble-name">${escapeHTML(pred.name)}</span>
                         <span class="bubble-text">توقع ${isBoy ? 'ولد' : 'بنت'}</span>
                     </div>
                 `;
-                
-                // Random position and timing
-                const x = Math.random() * 85 + 5; 
+
+                const x = Math.random() * 85 + 5;
                 bubble.style.left = `${x}%`;
                 bubble.style.animationDuration = `${Math.random() * 5 + 12}s`;
                 bubble.style.animationDelay = `${Math.random() * 2}s`;
-                
+
                 container.appendChild(bubble);
-            }, index * 400); 
+            }, index * 400);
         });
     } catch (e) {
         console.log('Failed to load predictions:', e);
@@ -961,7 +935,7 @@ function launchConfetti() {
 
             p.x += p.speedX;
             p.y += p.speedY;
-            p.speedY += 0.05; // gravity
+            p.speedY += 0.05;
             p.rotation += p.rotSpeed;
             p.opacity -= 0.003;
 
@@ -977,7 +951,6 @@ function launchConfetti() {
 
     animateConfetti();
 
-    // Keep adding confetti bursts
     let burstCount = 0;
     const burstInterval = setInterval(() => {
         addBurst();
@@ -986,8 +959,7 @@ function launchConfetti() {
     }, 3000);
 }
 
-// ============ ADMIN PANEL ============
-// Ctrl+Shift+A or triple-tap to open admin
+// ============ ADMIN PANEL (HOST ONLY) ============
 document.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.shiftKey && e.key === 'A') {
         e.preventDefault();
@@ -998,7 +970,6 @@ document.addEventListener('keydown', (e) => {
 let tapCount = 0;
 let tapTimer = null;
 document.addEventListener('click', (e) => {
-    // Triple tap on top-left corner
     if (e.clientX < 60 && e.clientY < 60) {
         tapCount++;
         clearTimeout(tapTimer);
@@ -1011,22 +982,23 @@ document.addEventListener('click', (e) => {
 });
 
 async function openAdmin() {
+    if (!adminPanel) return;
     adminPanel.style.display = 'flex';
     try {
-        const res = await fetch(`${API_BASE}/settings.php?key=targetDate&slug=${eventSlug}`);
+        const res = await fetch(`${API_BASE}/settings.php?key=targetDate&slug=${encodedSlug}`);
         const data = await res.json();
         if (data.value) {
-            const formatted = data.value.replace(' ', 'T').slice(0, 16);
-            targetDateInput.value = formatted;
+            targetDateInput.value = data.value.replace(' ', 'T').slice(0, 16);
         }
     } catch (e) {
         console.log('Failed to load admin settings:', e);
     }
 }
 
-saveTargetBtn.addEventListener('click', async () => {
-    const val = targetDateInput.value;
-    if (val) {
+if (saveTargetBtn) {
+    saveTargetBtn.addEventListener('click', async () => {
+        const val = targetDateInput.value;
+        if (!val) return;
         try {
             const dateVal = val.replace('T', ' ') + ':00';
             const res = await fetch(`${API_BASE}/settings.php`, {
@@ -1035,22 +1007,29 @@ saveTargetBtn.addEventListener('click', async () => {
                 body: JSON.stringify({ key: 'targetDate', value: dateVal, slug: eventSlug })
             });
             const result = await res.json();
+            if (res.status === 401 || res.status === 403) {
+                alert('⚠️ هذه الميزة متاحة لمنظم الحدث المسجل دخوله فقط. يرجى تسجيل الدخول من لوحة التحكم (dashboard.html).');
+                return;
+            }
             if (result.success) {
                 adminPanel.style.display = 'none';
                 alert('✅ تم حفظ الموعد ونشره لجميع الزوار بنجاح!');
+                pollAll();
             } else {
-                alert('حدث خطأ أثناء الحفظ');
+                alert(result.error || 'حدث خطأ أثناء الحفظ');
             }
         } catch (err) {
             alert('حدث خطأ أثناء الحفظ');
             console.error(err);
         }
-    }
-});
+    });
+}
 
-closeAdminBtn.addEventListener('click', () => {
-    adminPanel.style.display = 'none';
-});
+if (closeAdminBtn) {
+    closeAdminBtn.addEventListener('click', () => {
+        adminPanel.style.display = 'none';
+    });
+}
 
 // ============ INITIALIZE ============
 document.addEventListener('DOMContentLoaded', () => {
@@ -1058,10 +1037,11 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function loadEvent() {
+    if (!encodedSlug) return;
     try {
-        const res = await fetch(`${API_BASE}/events.php?slug=${eventSlug}`);
+        const res = await fetch(`${API_BASE}/events.php?slug=${encodedSlug}`);
         const data = await res.json();
-        
+
         if (!data.success) {
             if (data.status === 'expired') {
                 showExpiredOverlay();
@@ -1071,43 +1051,46 @@ async function loadEvent() {
             }
             return;
         }
-        
+
         eventData = data;
-        MAIN_BABY_NAME = (eventData.baby_name || "").trim();
-        SUB_BABY_NAME = (eventData.sub_baby_name || "").trim();
-        globalTargetDate = new Date(eventData.target_date);
-        
-        // Dynamic Title
-        document.title = `🎀 احتفالية الكشف | ${MAIN_BABY_NAME}`;
+        if (typeof data.server_time_ms === 'number') {
+            serverTimeOffset = data.server_time_ms - Date.now();
+        }
+        currentTargetDateRaw = data.target_date;
+        globalTargetDate = parseTargetDate(data.target_date, data.target_date_iso);
 
-        // Apply custom gender styles
-        applyGenderStyles();
+        // Keep title generic until reveal
+        document.title = '🎀 احتفالية الكشف عن المولود';
 
-        // Start presence
+        if (data.is_revealed) {
+            MAIN_BABY_NAME = (data.baby_name || '').trim();
+            SUB_BABY_NAME = (data.sub_baby_name || '').trim();
+            applyGenderStyles();
+        }
+
         startPresenceTracking();
 
-        const existingPrediction = localStorage.getItem('celebPrediction');
+        const existingPrediction = localStorage.getItem(STORAGE_KEYS.prediction);
         if (existingPrediction) {
             selectedGender = existingPrediction;
             yourPredLabel.textContent = selectedGender === 'boy' ? '👦 ولد' : '👧 بنت';
             yourPredLabel.className = 'pred-badge ' + selectedGender;
             goToPage('countdown');
             startCountdown();
-            updateLiveStats();
-            listenForReactions();
+            startUnifiedPolling();
         } else {
             goToPage('welcome');
         }
-        
-        // Poll for target date changes more frequently for instant live interaction (every 2.5 seconds)
-        setInterval(fetchTargetDate, 2500);
     } catch (e) {
         console.error(e);
         alert('فشل تحميل بيانات الاحتفالية من الخادم');
     }
 }
 
+let isExpiredShown = false;
 function showExpiredOverlay() {
+    if (isExpiredShown) return;
+    isExpiredShown = true;
     const overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(255,255,255,0.96);backdrop-filter:blur(10px);z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;font-family:"Tajawal",sans-serif;direction:rtl;';
     overlay.innerHTML = `
@@ -1120,7 +1103,6 @@ function showExpiredOverlay() {
 }
 
 // ============ PREMIUM SOUVENIR CARD FRAMES (SVG) ============
-
 const GIRL_RIBBON_SVG = `
 <svg width="600" height="800" viewBox="0 0 600 800" xmlns="http://www.w3.org/2000/svg" style="position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none;">
   <defs>
@@ -1129,15 +1111,10 @@ const GIRL_RIBBON_SVG = `
       <stop offset="100%" stop-color="#c65b71" />
     </linearGradient>
   </defs>
-  <!-- Left Tail -->
   <path d="M 120,590 L 175,590 L 175,634 L 120,634 L 135,612 Z" fill="#e39ca9" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
-  <!-- Right Tail -->
   <path d="M 425,590 L 480,590 L 465,612 L 480,634 L 425,634 Z" fill="#e39ca9" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
-  <!-- Left Fold -->
   <path d="M 175,634 L 175,644 L 165,634 Z" fill="#8c3647" />
-  <!-- Right Fold -->
   <path d="M 425,634 L 425,644 L 435,634 Z" fill="#8c3647" />
-  <!-- Center Main Rect -->
   <rect x="160" y="580" width="280" height="54" rx="4" fill="url(#ribbonGradGirl)" stroke="#ffffff" stroke-width="2" />
 </svg>
 `;
@@ -1150,104 +1127,87 @@ const BOY_RIBBON_SVG = `
       <stop offset="100%" stop-color="#d4af37" />
     </linearGradient>
   </defs>
-  <!-- Left Tail -->
   <path d="M 120,590 L 175,590 L 175,634 L 120,634 L 135,612 Z" fill="#ebd287" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
-  <!-- Right Tail -->
   <path d="M 425,590 L 480,590 L 465,612 L 480,634 L 425,634 Z" fill="#ebd287" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
-  <!-- Left Fold -->
   <path d="M 175,634 L 175,644 L 165,634 Z" fill="#8c6d1a" />
-  <!-- Right Fold -->
   <path d="M 425,634 L 425,644 L 435,634 Z" fill="#8c6d1a" />
-  <!-- Center Main Rect -->
   <rect x="160" y="580" width="280" height="54" rx="4" fill="url(#ribbonGradBoy)" stroke="#ffffff" stroke-width="2" />
 </svg>
 `;
 
 function getDecoratedName(name) {
     if (!name) return "";
-    let clean = name.trim();
-    if (clean === 'وتين') return 'وَتِين';
-    if (clean === 'سمير محمد كمال') return 'سَمِير مُحَمَّد كَمَال';
-    return clean;
+    return name.trim();
 }
 
 let lastAppliedGender = null;
 function applyGenderStyles() {
-    if (!eventData) return;
+    if (!eventData || !eventData.revealed_gender) return;
+
+    const cardName = document.getElementById('cardName');
+    const cardSubText = document.getElementById('cardSubText');
+    if (cardName) cardName.textContent = getDecoratedName(MAIN_BABY_NAME);
+    if (cardSubText) cardSubText.textContent = getDecoratedName(SUB_BABY_NAME);
+
     if (lastAppliedGender === eventData.revealed_gender) return;
     lastAppliedGender = eventData.revealed_gender;
 
     const revealIcon = document.querySelector('.reveal-icon');
     const revealTitle = document.querySelector('.reveal-title');
     const cardGenderTag = document.getElementById('cardGenderTag');
-    
-    // Update souvenir card text
-    const cardName = document.getElementById('cardName');
-    const cardSubText = document.getElementById('cardSubText');
     const cardPrayer = document.getElementById('cardPrayer');
     const cardDate = document.getElementById('cardDate');
-
-    if (cardName) cardName.textContent = getDecoratedName(MAIN_BABY_NAME);
-    if (cardSubText) cardSubText.textContent = getDecoratedName(SUB_BABY_NAME);
-
     const souvenirCard = document.getElementById('souvenirCard');
     const cardSvgContainer = document.getElementById('cardSvgContainer');
 
     if (eventData.revealed_gender === 'boy') {
         if (revealIcon) revealIcon.innerHTML = '👦⭐';
         if (revealTitle) revealTitle.textContent = 'إنه ولد!';
-        
+
         const revealDecorations = document.querySelector('.reveal-decorations');
         if (revealDecorations) {
             revealDecorations.innerHTML = `<span>⭐</span><span>🧸</span><span>🚀</span><span>👑</span><span>💎</span>`;
         }
-        
+
         const revealMessage = document.querySelector('.reveal-message');
         if (revealMessage) {
             revealMessage.textContent = 'اللهم بارك لنا فيه وأنبته نباتاً حسناً 🤲';
         }
-        
+
         const revealFlowers = document.querySelector('.reveal-flowers');
         if (revealFlowers) {
             revealFlowers.innerHTML = '💙🌟⭐👑🧸👑⭐🌟💙';
         }
 
-        const revealPage = document.getElementById('revealPage');
         if (revealPage) {
             revealPage.classList.add('boy-theme');
-            revealPage.style.background = ''; // Clear inline styles so class style applies
+            revealPage.style.background = '';
         }
-        
+
         if (cardGenderTag) {
             cardGenderTag.textContent = 'إِنَّهُ وَلَدٌ!';
             cardGenderTag.style.color = '#0c1d3b';
         }
-        
-        // ========== BOY THEME (Option 4: Dreamy Hot Air Balloon) ==========
+
         if (souvenirCard) {
             souvenirCard.style.backgroundImage = "url('boy_balloon.png')";
             souvenirCard.style.backgroundSize = "100% 100%";
         }
-        if (cardSvgContainer) {
-            cardSvgContainer.innerHTML = BOY_RIBBON_SVG;
-        }
-        
+        if (cardSvgContainer) cardSvgContainer.innerHTML = BOY_RIBBON_SVG;
+
         if (cardPrayer) {
             cardPrayer.textContent = 'اللَّهُمَّ أَنْبَتَهُ نَبَاتًا حَسَنًا';
             cardPrayer.style.color = '#4a607a';
             cardPrayer.style.textShadow = 'none';
         }
-
         if (cardName) {
             cardName.style.color = '#1f487e';
             cardName.style.textShadow = '0 3px 10px rgba(255, 255, 255, 0.7)';
         }
-
         if (cardSubText) {
             cardSubText.style.color = '#4a607a';
             cardSubText.style.textShadow = 'none';
         }
-
         if (cardDate) {
             cardDate.style.color = '#6f88a5';
             cardDate.style.textShadow = 'none';
@@ -1255,58 +1215,51 @@ function applyGenderStyles() {
     } else {
         if (revealIcon) revealIcon.innerHTML = '👸🎀';
         if (revealTitle) revealTitle.textContent = 'إنها بنت!';
-        
+
         const revealDecorations = document.querySelector('.reveal-decorations');
         if (revealDecorations) {
             revealDecorations.innerHTML = `<span>🌸</span><span>🎀</span><span>💖</span><span>🦋</span><span>🌷</span>`;
         }
-        
+
         const revealMessage = document.querySelector('.reveal-message');
         if (revealMessage) {
             revealMessage.textContent = 'اللهم بارك لنا فيها وأنبتها نباتاً حسناً 🤲';
         }
-        
+
         const revealFlowers = document.querySelector('.reveal-flowers');
         if (revealFlowers) {
             revealFlowers.innerHTML = '🌺🌸🌷💐🌹🌺🌸🌷';
         }
-        
-        const revealPage = document.getElementById('revealPage');
+
         if (revealPage) {
             revealPage.classList.remove('boy-theme');
-            revealPage.style.background = 'linear-gradient(135deg, #1a0a2e, #2d1b4e, #1a0a2e)'; // Keep original premium colors for girl!
+            revealPage.style.background = 'linear-gradient(135deg, #1a0a2e, #2d1b4e, #1a0a2e)';
         }
-        
+
         if (cardGenderTag) {
             cardGenderTag.textContent = 'إِنَّهَا بِنْتُ!';
             cardGenderTag.style.color = '#ffffff';
         }
-        
-        // ========== GIRL THEME (Option 1: Watercolor Garden) ==========
+
         if (souvenirCard) {
             souvenirCard.style.backgroundImage = "url('girl_garden.png')";
             souvenirCard.style.backgroundSize = "100% 100%";
         }
-        if (cardSvgContainer) {
-            cardSvgContainer.innerHTML = GIRL_RIBBON_SVG;
-        }
-        
+        if (cardSvgContainer) cardSvgContainer.innerHTML = GIRL_RIBBON_SVG;
+
         if (cardPrayer) {
             cardPrayer.textContent = 'اللَّهُمَّ أَنْبَتَهَا نَبَاتًا حَسَنًا';
             cardPrayer.style.color = '#5a7a52';
             cardPrayer.style.textShadow = 'none';
         }
-
         if (cardName) {
             cardName.style.color = '#c75b7a';
             cardName.style.textShadow = '0 4px 10px rgba(199, 91, 122, 0.18)';
         }
-
         if (cardSubText) {
             cardSubText.style.color = '#5a7a52';
             cardSubText.style.textShadow = 'none';
         }
-
         if (cardDate) {
             cardDate.style.color = '#8da883';
             cardDate.style.textShadow = 'none';

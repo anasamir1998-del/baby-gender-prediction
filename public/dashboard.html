@@ -930,7 +930,7 @@
     <div class="navbar">
         <a href="landing.html" class="logo">🎉 صانع الاحتفاليات</a>
         <div class="nav-actions">
-            <a href="https://pregnancy-tracker-peach.vercel.app/" target="_blank" class="btn-pregnancy-tracker">🤰 تتبع الحمل</a>
+            <a href="https://pregnancy-tracker-peach.vercel.app/" target="_blank" rel="noopener noreferrer" class="btn-pregnancy-tracker">🤰 تتبع الحمل</a>
             <span id="userEmailSpan" style="font-weight: 700; font-size: 0.95rem; color: var(--text-muted);">...</span>
             <button class="btn-logout" id="logoutBtn">تسجيل خروج</button>
         </div>
@@ -968,7 +968,7 @@
                     <p>هل ترغبين في تتبع مراحل نمو جنينك يوماً بيوم وتلقي نصائح طبية وصحية مخصصة لكل أسبوع؟ جربي تطبيقنا المميز لمتابعة الحمل الآن مجاناً!</p>
                 </div>
             </div>
-            <a href="https://pregnancy-tracker-peach.vercel.app/" target="_blank" class="promo-btn">زيارة موقع تتبع الحمل 🚀</a>
+            <a href="https://pregnancy-tracker-peach.vercel.app/" target="_blank" rel="noopener noreferrer" class="promo-btn">زيارة موقع تتبع الحمل 🚀</a>
         </div>
 
         <!-- Main Workspace -->
@@ -1093,7 +1093,7 @@
 
                 <div style="text-align: center; margin-top: 30px;">
                     <p style="font-size: 0.95rem; color: var(--text-muted); margin-bottom: 12px;">تريد الكشف الفوري كبث مباشر؟</p>
-                    <a href="" id="liveRevealBtn" target="_blank" class="btn-save" style="background: var(--purple-light); display: inline-block; text-decoration: none; text-align: center; width: auto; padding: 10px 24px;">📺 تشغيل شاشة الاحتفالية الكبرى</a>
+                    <a href="" id="liveRevealBtn" target="_blank" rel="noopener noreferrer" class="btn-save" style="background: var(--purple-light); display: inline-block; text-decoration: none; text-align: center; width: auto; padding: 10px 24px;">📺 تشغيل شاشة الاحتفالية الكبرى</a>
                 </div>
             </div>
 
@@ -1595,7 +1595,7 @@
                 const headerHtml = `
                     <div style="text-align:center;margin-bottom:25px;border-bottom:3px double #f8bbd0;padding-bottom:20px;">
                         <div style="color:#d81b60;font-size:30px;font-weight:800;margin-bottom:8px;">🎀 تقرير توقعات جنس المولود 🎀</div>
-                        <div style="color:#666;font-size:17px;">الاسم: ${currentEvent.baby_name} ${currentEvent.sub_baby_name}</div>
+                        <div style="color:#666;font-size:17px;">الاسم: ${escapeHTML(currentEvent.baby_name)} ${escapeHTML(currentEvent.sub_baby_name)}</div>
                     </div>
                     <div style="display:flex;justify-content:space-around;margin-bottom:25px;background:linear-gradient(135deg,#fff0f5,#fff);border:2px solid #ffd1dc;border-radius:16px;padding:20px;">
                         <div style="text-align:center;flex:1;"><div style="font-size:24px;">👶</div><div style="font-weight:700;color:#555;font-size:14px;">إجمالي</div><div style="font-size:26px;font-weight:900;">${total}</div></div>

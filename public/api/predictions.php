@@ -8,24 +8,24 @@
  * DELETE /api/predictions.php?slug=ilan&all=1    → حذف كل التوقعات لحدث معين (يتطلب تحقق)
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once 'config.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $slug = sanitize($_GET['slug'] ?? '');
 
-// التحقق من وجود الـ Slug وحلّه إلى event_id
 $eventId = null;
-if (!empty($slug)) {
-    $stmt = $pdo->prepare("SELECT id, user_id FROM events WHERE slug = ?");
+$eventOwnerId = null;
+$eventRow = null;
+if ($slug !== '') {
+    $stmt = $pdo->prepare("SELECT e.id, e.user_id, u.subscription_status, u.trial_ends_at 
+        FROM events e 
+        JOIN users u ON e.user_id = u.id 
+        WHERE e.slug = ?");
     $stmt->execute([$slug]);
-    $event = $stmt->fetch();
-    if ($event) {
-        $eventId = intval($event['id']);
-        $eventOwnerId = intval($event['user_id']);
+    $eventRow = $stmt->fetch();
+    if ($eventRow) {
+        $eventId = intval($eventRow['id']);
+        $eventOwnerId = intval($eventRow['user_id']);
     } else {
         jsonResponse(['error' => 'الحدث المخصص غير موجود'], 404);
     }
@@ -38,7 +38,6 @@ switch ($method) {
         }
 
         if (isset($_GET['count'])) {
-            // إحصائيات التوقعات لحدث معين
             $stmt = $pdo->prepare("SELECT 
                 COUNT(*) as total,
                 SUM(CASE WHEN gender = 'boy' THEN 1 ELSE 0 END) as boys,
@@ -49,7 +48,6 @@ switch ($method) {
             $result = $stmt->fetch();
             jsonResponse($result);
         } else {
-            // كل توقعات حدث معين
             $stmt = $pdo->prepare("SELECT id, name, relation, gender, date_text, 
                 UNIX_TIMESTAMP(created_at) * 1000 as timestamp 
                 FROM predictions 
@@ -62,17 +60,21 @@ switch ($method) {
         break;
 
     case 'POST':
-        if (!$eventId) {
+        if (!$eventId || !$eventRow) {
             jsonResponse(['error' => 'الرابط المخصص مطلوب'], 400);
         }
 
-        $data = getJsonInput();
-        $name = sanitize($data['name'] ?? '');
-        $relation = sanitize($data['relation'] ?? '');
-        $gender = ($data['gender'] ?? '') === 'boy' ? 'boy' : 'girl';
-        $dateText = sanitize($data['date'] ?? date('Y/m/d h:i A'));
+        if (isEventExpired($eventRow)) {
+            jsonResponse(['error' => 'انتهت صلاحية اشتراك هذه الاحتفالية'], 403);
+        }
 
-        if (empty($name)) {
+        $data = getJsonInput();
+        $name = mb_substr(sanitize($data['name'] ?? ''), 0, 80);
+        $relation = mb_substr(sanitize($data['relation'] ?? ''), 0, 80);
+        $gender = ($data['gender'] ?? '') === 'boy' ? 'boy' : 'girl';
+        $dateText = mb_substr(sanitize($data['date'] ?? date('Y/m/d h:i A')), 0, 100);
+
+        if ($name === '') {
             jsonResponse(['error' => 'الاسم مطلوب'], 400);
         }
 
@@ -81,37 +83,28 @@ switch ($method) {
 
         jsonResponse([
             'success' => true,
-            'id' => $pdo->lastInsertId(),
+            'id' => intval($pdo->lastInsertId()),
             'message' => 'تم حفظ التوقع بنجاح'
         ], 201);
         break;
 
     case 'DELETE':
-        // الحذف يتطلب تسجيل دخول كمالك الحدث
-        if (!isset($_SESSION['user_id'])) {
-            jsonResponse(['error' => 'غير مصرح بالوصول، يرجى تسجيل الدخول'], 401);
-        }
-        $currentUserId = $_SESSION['user_id'];
+        $currentUserId = requireAuth();
 
         if (isset($_GET['all']) && $_GET['all'] == '1') {
             if (!$eventId) {
                 jsonResponse(['error' => 'الرابط المخصص مطلوب'], 400);
             }
-            // التأكد من أن المستخدم الحالي هو مالك الحدث
             if ($currentUserId !== $eventOwnerId) {
                 jsonResponse(['error' => 'غير مصرح لك بحذف محتويات هذا الحدث'], 403);
             }
 
-            // حذف كل توقعات هذا الحدث
             $stmt = $pdo->prepare("DELETE FROM predictions WHERE event_id = ?");
             $stmt->execute([$eventId]);
             jsonResponse(['success' => true, 'message' => 'تم حذف جميع توقعات هذا الحدث بنجاح']);
-            
         } elseif (isset($_GET['id'])) {
-            // حذف توقع واحد
             $id = intval($_GET['id']);
-            
-            // جلب التوقع للتحقق من ملكية الحدث المترابط
+
             $stmt = $pdo->prepare("SELECT p.event_id, e.user_id 
                 FROM predictions p 
                 JOIN events e ON p.event_id = e.id 

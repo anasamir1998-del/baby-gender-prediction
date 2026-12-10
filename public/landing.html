@@ -582,7 +582,7 @@
     <!-- Hero Area -->
     <div class="hero">
         <span class="hero-badge">👶 احتفالية أحلامك للكشف عن جنس المولود</span>
-        <h1>اصنع صفحة تفاعلية حية فرحتك مع العائلة! 🎈</h1>
+        <h1>اصنع صفحة تفاعلية حية تشارك بها فرحتك مع العائلة! 🎈</h1>
         <p>لا داعي للطرق التقليدية بعد اليوم. أنشئ صفحة احتفاليتك الخاصة، ودع عائلتك وأحبابك يتوقعون جنس المولود مباشرة، وشاركهم الدردشة والريأكشنات الحية والعد التنازلي المثير!</p>
         <div>
             <button class="btn-primary" id="heroStartBtn">ابدأ مجاناً الآن 🚀</button>
@@ -629,7 +629,8 @@
         <div class="promo-section-container">
             <div class="promo-badge-tag">🤰 هدية خاصة للأمهات الحوامل ✨</div>
             <h2>رافقي جنينك خطوة بخطوة طوال فترة الحمل! 🌸</h2>
-            <p>لا تتوقف الفرحة عند الكشف عن جنس المولود فحسب! نوفر لكِ بالتعاون مع منصة **تتبع الحمل الذكي** دليلاً متكاملاً لمراقبة مراحل نمو طفلك أسبوعاً بأسبوع، وحساب موعد الولادة بدقة، مع نصائح طبية وغذائية مخصصة لسلامتكِ وسلامة جنينكِ.</p>
+            <p>لا تتوقف الفرحة عند الكشف عن جنس المولود فحسب! نوفر لكِ بالتعاون مع منصة <strong>تتبع الحمل الذكي</strong> دليلاً متكاملاً لمراقبة مراحل نمو طفلك أسبوعاً بأسبوع، وحساب موعد الولادة بدقة، مع نصائح طبية وغذائية مخصصة لسلامتكِ وسلامة جنينكِ.</p>
+            <a href="https://pregnancy-tracker-peach.vercel.app/" target="_blank" rel="noopener noreferrer" class="btn-promo-action">زيارة موقع تتبع الحمل 🚀</a>
         </div>
     </div>
 
@@ -643,7 +644,7 @@
             <div class="price-card">
                 <div>
                     <h3 class="plan-name">الفترة التجريبية</h3>
-                    <div class="plan-price">0$ <span>/ ساعة واحدة</span></div>
+                    <div class="plan-price">مجاناً <span>/ ساعة واحدة</span></div>
                     <ul class="plan-features">
                         <li>فترة عمل كاملة لمدة ساعة واحدة.</li>
                         <li>عدد غير محدود من توقعات الزوار.</li>
@@ -705,9 +706,8 @@
             
             <form id="registerForm">
                 <div class="form-group">
-                    <label for="regEmail">اسم المستخدم:</label>
-                    <input type="text" id="regEmail" placeholder="اكتب اسم المستخدم (مثال: watin)" required>
-                    <small style="display: block; margin-top: 5px; color: var(--text-muted); font-size: 0.8rem;">سيكون حسابك بامتداد @baby.com تلقائياً</small>
+                    <label for="regEmail">البريد الإلكتروني:</label>
+                    <input type="email" id="regEmail" placeholder="example@email.com" required>
                 </div>
                 <div class="form-group">
                     <label for="regPassword">كلمة المرور:</label>
@@ -729,9 +729,8 @@
             
             <form id="loginForm">
                 <div class="form-group">
-                    <label for="loginEmail">اسم المستخدم:</label>
-                    <input type="text" id="loginEmail" placeholder="اكتب اسم المستخدم (مثال: watin)" required>
-                    <small style="display: block; margin-top: 5px; color: var(--text-muted); font-size: 0.8rem;">سواءً كتبت الاسم فقط أو الايميل، سيتم الدخول بـ @baby.com</small>
+                    <label for="loginEmail">البريد الإلكتروني أو اسم المستخدم:</label>
+                    <input type="text" id="loginEmail" placeholder="example@email.com" required>
                 </div>
                 <div class="form-group">
                     <label for="loginPassword">كلمة المرور:</label>
@@ -802,11 +801,8 @@
             submitBtn.textContent = 'جاري تسجيل حسابك...';
             errorDiv.style.display = 'none';
 
-            let rawEmail = document.getElementById('regEmail').value.trim();
-            let processedEmail = rawEmail.split('@')[0] + '@baby.com';
-
             const payload = {
-                email: processedEmail,
+                email: document.getElementById('regEmail').value.trim(),
                 password: document.getElementById('regPassword').value
             };
 
@@ -846,11 +842,8 @@
             submitBtn.textContent = 'جاري التحقق والدخول...';
             errorDiv.style.display = 'none';
 
-            let rawEmail = document.getElementById('loginEmail').value.trim();
-            let processedEmail = rawEmail.split('@')[0] + '@baby.com';
-
             const payload = {
-                email: processedEmail,
+                email: document.getElementById('loginEmail').value.trim(),
                 password: document.getElementById('loginPassword').value
             };
 

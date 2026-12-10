@@ -20,17 +20,7 @@
     <title>توقع جنس المولود 👶</title>
     <meta name="description" content="شارك توقعك لجنس المولود مع العائلة والأصدقاء">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap"
-        rel="stylesheet">
-
-    <!-- PDF Export Libraries -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-
-
-
-
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👶</text></svg>">
     <style>
         :root {
@@ -88,16 +78,10 @@
         }
 
         @keyframes floatParticle {
-            0% {
-                transform: translateY(110vh) rotate(0deg);
-            }
-
-            100% {
-                transform: translateY(-10vh) rotate(360deg);
-            }
+            0% { transform: translateY(110vh) rotate(0deg); }
+            100% { transform: translateY(-10vh) rotate(360deg); }
         }
 
-        /* Container */
         .container {
             position: relative;
             z-index: 1;
@@ -105,29 +89,6 @@
             max-width: 640px;
         }
 
-        /* Pages */
-        .page {
-            display: none;
-            animation: pageIn 0.5s ease;
-        }
-
-        .page.active {
-            display: block;
-        }
-
-        @keyframes pageIn {
-            from {
-                opacity: 0;
-                transform: translateY(20px) scale(0.98);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
-        }
-
-        /* Card */
         .card {
             background: var(--card-bg);
             backdrop-filter: blur(20px);
@@ -153,12 +114,11 @@
             pointer-events: none;
         }
 
-        .card>* {
+        .card > * {
             position: relative;
             z-index: 1;
         }
 
-        /* Header */
         .header-emoji {
             font-size: 3.5rem;
             margin-bottom: 8px;
@@ -166,15 +126,8 @@
         }
 
         @keyframes bounce {
-
-            0%,
-            100% {
-                transform: translateY(0);
-            }
-
-            50% {
-                transform: translateY(-10px);
-            }
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
         }
 
         h1 {
@@ -195,7 +148,6 @@
             margin-bottom: 36px;
         }
 
-        /* Gender Selection */
         .gender-selector {
             display: flex;
             gap: 24px;
@@ -232,14 +184,14 @@
             border-color: rgba(255, 255, 255, 0.25);
         }
 
-        .gender-option input:checked+.gender-card.boy-card {
+        .gender-option input:checked + .gender-card.boy-card {
             border-color: var(--boy-start);
             background: linear-gradient(135deg, rgba(79, 172, 254, 0.1), rgba(0, 242, 254, 0.1));
             box-shadow: 0 8px 30px rgba(79, 172, 254, 0.3);
             transform: translateY(-6px) scale(1.03);
         }
 
-        .gender-option input:checked+.gender-card.girl-card {
+        .gender-option input:checked + .gender-card.girl-card {
             border-color: var(--girl-start);
             background: linear-gradient(135deg, rgba(240, 147, 251, 0.1), rgba(245, 87, 108, 0.1));
             box-shadow: 0 8px 30px rgba(240, 147, 251, 0.3);
@@ -257,13 +209,8 @@
             font-weight: 800;
         }
 
-        .boy-card .gender-label {
-            color: var(--boy-start);
-        }
-
-        .girl-card .gender-label {
-            color: var(--girl-end);
-        }
+        .boy-card .gender-label { color: var(--boy-start); }
+        .girl-card .gender-label { color: var(--girl-end); }
 
         .check-mark {
             position: absolute;
@@ -282,20 +229,14 @@
             transition: all 0.3s ease;
         }
 
-        .boy-card .check-mark {
-            background: var(--boy-start);
-        }
+        .boy-card .check-mark { background: var(--boy-start); }
+        .girl-card .check-mark { background: var(--girl-end); }
 
-        .girl-card .check-mark {
-            background: var(--girl-end);
-        }
-
-        .gender-option input:checked+.gender-card .check-mark {
+        .gender-option input:checked + .gender-card .check-mark {
             opacity: 1;
             transform: scale(1);
         }
 
-        /* Form */
         .form-group {
             text-align: right;
             margin-bottom: 20px;
@@ -333,7 +274,6 @@
             color: rgba(255, 255, 255, 0.3);
         }
 
-        /* Submit Button */
         .submit-btn {
             background: linear-gradient(135deg, var(--purple) 0%, #a855f7 100%);
             color: white;
@@ -363,18 +303,14 @@
             transition: left 0.5s ease;
         }
 
-        .submit-btn:hover::after {
-            left: 100%;
-        }
+        .submit-btn:hover::after { left: 100%; }
 
         .submit-btn:hover {
             transform: translateY(-3px);
             box-shadow: 0 12px 32px rgba(124, 58, 237, 0.5);
         }
 
-        .submit-btn:active {
-            transform: translateY(-1px);
-        }
+        .submit-btn:active { transform: translateY(-1px); }
 
         .submit-btn:disabled {
             opacity: 0.6;
@@ -382,7 +318,6 @@
             transform: none !important;
         }
 
-        /* Already Voted & Success Checkmark State */
         .already-voted {
             text-align: center;
             padding: 40px 20px;
@@ -403,7 +338,6 @@
             margin-bottom: 15px;
         }
 
-        /* Success Checkmark Premium Animation */
         .success-checkmark-container {
             width: 110px;
             height: 110px;
@@ -444,19 +378,9 @@
             animation: stroke-check .4s cubic-bezier(0.650, 0.000, 0.450, 1.000) .6s forwards;
         }
 
-        @keyframes stroke-circle {
-            100% {
-                stroke-dashoffset: 0;
-            }
-        }
+        @keyframes stroke-circle { 100% { stroke-dashoffset: 0; } }
+        @keyframes stroke-check { 100% { stroke-dashoffset: 0; } }
 
-        @keyframes stroke-check {
-            100% {
-                stroke-dashoffset: 0;
-            }
-        }
-
-        /* Success Message */
         .success-overlay {
             display: none;
             position: fixed;
@@ -504,173 +428,15 @@
         }
 
         @keyframes popIn {
-            from {
-                opacity: 0;
-                transform: scale(0.7);
-            }
-
-            to {
-                opacity: 1;
-                transform: scale(1);
-            }
+            from { opacity: 0; transform: scale(0.7); }
+            to { opacity: 1; transform: scale(1); }
         }
 
         @keyframes fadeIn {
-            from {
-                opacity: 0;
-            }
-
-            to {
-                opacity: 1;
-            }
+            from { opacity: 0; }
+            to { opacity: 1; }
         }
 
-        /* Admin Link */
-        .admin-link {
-            display: inline-block;
-            margin-top: 28px;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            cursor: pointer;
-            transition: color 0.3s;
-            text-decoration: none;
-            border: none;
-            background: none;
-            font-family: 'Tajawal', sans-serif;
-        }
-
-        .admin-link:hover {
-            color: var(--purple);
-        }
-
-        /* PIN Modal */
-        .pin-modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1000;
-            align-items: center;
-            justify-content: center;
-            background: rgba(0, 0, 0, 0.4);
-            backdrop-filter: blur(8px);
-        }
-
-        .pin-modal.show {
-            display: flex;
-            animation: fadeIn 0.3s ease;
-        }
-
-        .pin-box {
-            background: rgba(17, 12, 40, 0.95);
-            border: 2px solid rgba(255, 255, 255, 0.12);
-            border-radius: var(--radius);
-            padding: 40px;
-            text-align: center;
-            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
-            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            max-width: 380px;
-            width: 90%;
-            color: white;
-        }
-
-        .pin-box h3 {
-            color: #f8f8ff;
-            font-size: 1.3rem;
-            margin-bottom: 20px;
-        }
-
-        .pin-input {
-            width: 100%;
-            padding: 14px;
-            border: 2px solid rgba(255, 255, 255, 0.1);
-            border-radius: 14px;
-            font-size: 1.5rem;
-            font-family: 'Tajawal', sans-serif;
-            text-align: center;
-            letter-spacing: 12px;
-            outline: none;
-            background: rgba(255, 255, 255, 0.06);
-            color: white;
-            transition: all 0.3s;
-        }
-
-        .pin-input:focus {
-            border-color: var(--purple);
-            box-shadow: 0 0 20px rgba(168, 85, 247, 0.25);
-            background: rgba(255, 255, 255, 0.08);
-        }
-
-        .pin-error {
-            color: #ef4444;
-            font-size: 0.9rem;
-            margin-top: 10px;
-            display: none;
-        }
-
-        .pin-buttons {
-            display: flex;
-            gap: 10px;
-            margin-top: 20px;
-        }
-
-        .pin-buttons button {
-            flex: 1;
-            padding: 12px;
-            border-radius: 12px;
-            font-family: 'Tajawal', sans-serif;
-            font-weight: 700;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: all 0.3s;
-            border: none;
-        }
-
-        .pin-confirm {
-            background: linear-gradient(135deg, var(--purple), #a855f7);
-            color: white;
-        }
-
-        .pin-cancel {
-            background: #f3f4f6;
-            color: var(--text-dark);
-        }
-
-        /* Loading Spinner */
-        .loading-spinner {
-            display: none;
-            text-align: center;
-            padding: 40px;
-        }
-
-        .loading-spinner.show {
-            display: block;
-        }
-
-        .spinner {
-            width: 48px;
-            height: 48px;
-            border: 4px solid #e5e7eb;
-            border-top-color: var(--purple);
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            margin: 0 auto 16px;
-        }
-
-        @keyframes spin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
-
-        .loading-spinner p {
-            color: var(--text-muted);
-            font-size: 1rem;
-        }
-
-        /* Live counter badge */
         .live-badge {
             display: inline-flex;
             align-items: center;
@@ -693,336 +459,10 @@
         }
 
         @keyframes livePulse {
-
-            0%,
-            100% {
-                opacity: 1;
-                transform: scale(1);
-            }
-
-            50% {
-                opacity: 0.5;
-                transform: scale(0.8);
-            }
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.8); }
         }
 
-        /* ===== Results Page ===== */
-        .results-card {
-            background: var(--card-bg);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 2px solid var(--card-border);
-            border-radius: var(--radius);
-            padding: 36px 28px;
-            box-shadow: var(--shadow);
-            max-width: 800px;
-            margin: 0 auto;
-        }
-
-        .results-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-
-        .results-header h2 {
-            color: var(--text-dark);
-            font-size: 1.6rem;
-            font-weight: 900;
-        }
-
-        .action-buttons {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .action-btn {
-            padding: 10px 20px;
-            border: none;
-            border-radius: 12px;
-            font-weight: 700;
-            font-family: 'Tajawal', sans-serif;
-            cursor: pointer;
-            transition: all 0.3s;
-            font-size: 0.9rem;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .btn-back {
-            background: #f3f4f6;
-            color: var(--text-dark);
-        }
-
-        .btn-back:hover {
-            background: #e5e7eb;
-        }
-
-        .btn-download {
-            background: linear-gradient(135deg, #10b981, #34d399);
-            color: white;
-        }
-
-        .btn-download:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.3);
-        }
-
-        .btn-delete {
-            background: linear-gradient(135deg, #ef4444, #f87171);
-            color: white;
-        }
-
-        .btn-delete:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.3);
-        }
-
-        /* Settings Box */
-        .settings-box {
-            background: linear-gradient(135deg, rgba(124, 58, 237, 0.05), rgba(236, 72, 153, 0.05));
-            border: 2px solid rgba(124, 58, 237, 0.1);
-            border-radius: 16px;
-            padding: 20px;
-            margin-bottom: 24px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 16px;
-        }
-
-        .settings-info h3 {
-            font-size: 1.1rem;
-            color: var(--text-dark);
-            margin-bottom: 4px;
-        }
-
-        .settings-info p {
-            font-size: 0.9rem;
-            color: var(--text-muted);
-        }
-
-        .settings-controls {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-
-        .settings-controls input[type="datetime-local"] {
-            padding: 10px 14px;
-            border-radius: 12px;
-            border: 2px solid #e5e7eb;
-            font-family: 'Tajawal', sans-serif;
-            outline: none;
-            direction: ltr;
-        }
-
-        .btn-save-time {
-            background: linear-gradient(135deg, var(--purple), #a855f7);
-            color: white;
-            padding: 10px 20px;
-            border: none;
-            border-radius: 12px;
-            font-weight: 700;
-            font-family: 'Tajawal', sans-serif;
-            cursor: pointer;
-            transition: all 0.3s;
-        }
-
-        .btn-save-time:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(124, 58, 237, 0.3);
-        }
-
-        /* Stats */
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 14px;
-            margin-bottom: 24px;
-        }
-
-        .stat-card {
-            background: white;
-            border-radius: 16px;
-            padding: 20px 12px;
-            text-align: center;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-            border: 1px solid #f3f4f6;
-        }
-
-        .stat-card .stat-label {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            margin-bottom: 6px;
-            font-weight: 500;
-        }
-
-        .stat-card .stat-value {
-            font-size: 2rem;
-            font-weight: 900;
-        }
-
-        .stat-total .stat-value {
-            color: var(--purple);
-        }
-
-        .stat-boys .stat-value {
-            color: var(--boy-start);
-        }
-
-        .stat-girls .stat-value {
-            color: var(--girl-end);
-        }
-
-        /* Progress Bar */
-        .progress-container {
-            margin-bottom: 28px;
-        }
-
-        .progress-labels {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 8px;
-            font-weight: 700;
-            font-size: 0.95rem;
-        }
-
-        .progress-labels .boy-pct {
-            color: var(--boy-start);
-        }
-
-        .progress-labels .girl-pct {
-            color: var(--girl-end);
-        }
-
-        .progress-bar {
-            height: 20px;
-            border-radius: 10px;
-            overflow: hidden;
-            background: #f3f4f6;
-            display: flex;
-        }
-
-        .progress-fill-boy {
-            background: linear-gradient(90deg, var(--boy-start), var(--boy-end));
-            height: 100%;
-            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-            border-radius: 10px 0 0 10px;
-        }
-
-        .progress-fill-girl {
-            background: linear-gradient(90deg, var(--girl-start), var(--girl-end));
-            height: 100%;
-            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-            border-radius: 0 10px 10px 0;
-        }
-
-        /* Table */
-        .results-table {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-            margin-top: 8px;
-            border-radius: 16px;
-            overflow: hidden;
-            border: 1px solid #e5e7eb;
-        }
-
-        .results-table thead {
-            background: linear-gradient(135deg, var(--purple) 0%, #a855f7 100%);
-        }
-
-        .results-table th {
-            padding: 14px 12px;
-            text-align: right;
-            font-weight: 700;
-            color: white;
-            font-size: 0.9rem;
-        }
-
-        .results-table td {
-            padding: 12px;
-            border-bottom: 1px solid #f3f4f6;
-            font-size: 0.9rem;
-            color: var(--text-dark);
-        }
-
-        .results-table tbody tr {
-            transition: background 0.2s;
-        }
-
-        .results-table tbody tr:hover {
-            background: rgba(124, 58, 237, 0.04);
-        }
-
-        .results-table tbody tr:last-child td {
-            border-bottom: none;
-        }
-
-        .badge {
-            display: inline-block;
-            padding: 4px 14px;
-            border-radius: 20px;
-            font-weight: 700;
-            font-size: 0.82rem;
-            white-space: nowrap;
-        }
-
-        .badge-boy {
-            background: linear-gradient(135deg, rgba(79, 172, 254, 0.15), rgba(0, 242, 254, 0.15));
-            color: #0284c7;
-        }
-
-        .badge-girl {
-            background: linear-gradient(135deg, rgba(240, 147, 251, 0.15), rgba(245, 87, 108, 0.15));
-            color: #db2777;
-        }
-
-        .delete-row-btn {
-            background: none;
-            border: none;
-            color: #ef4444;
-            cursor: pointer;
-            font-size: 1.1rem;
-            padding: 4px 8px;
-            border-radius: 8px;
-            transition: all 0.2s;
-        }
-
-        .delete-row-btn:hover {
-            background: #fef2f2;
-        }
-
-        /* Empty State */
-        .empty-state {
-            text-align: center;
-            padding: 48px 20px;
-        }
-
-        .empty-state .empty-icon {
-            font-size: 3.5rem;
-            margin-bottom: 12px;
-        }
-
-        .empty-state h3 {
-            color: var(--text-dark);
-            font-size: 1.3rem;
-            margin-bottom: 8px;
-        }
-
-        .empty-state p {
-            color: var(--text-muted);
-        }
-
-        /* Confetti */
         .confetti-container {
             position: fixed;
             top: 0;
@@ -1044,18 +484,10 @@
         }
 
         @keyframes confettiFall {
-            0% {
-                transform: translateY(0) rotate(0deg);
-                opacity: 1;
-            }
-
-            100% {
-                transform: translateY(110vh) rotate(720deg);
-                opacity: 0;
-            }
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
         }
 
-        /* footer */
         .footer-text {
             text-align: center;
             margin-top: 20px;
@@ -1063,258 +495,19 @@
             color: rgba(100, 80, 130, 0.5);
         }
 
-        /* PDF Template Styles */
-        #pdf-template, #pdf-comments-template {
-            display: none;
-            width: 1000px; /* Increased width */
-            background: white;
-            padding: 50px;
-            font-family: 'Tajawal', sans-serif;
-            direction: rtl;
-        }
-
-        .pdf-header {
-            text-align: center;
-            margin-bottom: 35px;
-            border-bottom: 3px double #f8bbd0;
-            padding-bottom: 25px;
-            position: relative;
-        }
-
-        .pdf-header::after {
-            content: '';
-            position: absolute;
-            bottom: -8px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 60px;
-            height: 10px;
-            background: white;
-        }
-
-        .pdf-title {
-            color: #d81b60;
-            font-size: 36px;
-            font-weight: 800;
-            margin-bottom: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 15px;
-        }
-
-        .pdf-subtitle {
-            color: #666;
-            font-size: 20px;
-            font-weight: 500;
-        }
-
-        .pdf-stats-box {
-            background: linear-gradient(135deg, #fff0f5 0%, #fff 100%);
-            border-radius: 20px;
-            padding: 25px;
-            display: flex;
-            justify-content: space-around;
-            margin-bottom: 35px;
-            border: 2px solid #ffd1dc;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.03);
-        }
-
-        .pdf-stat-item {
-            text-align: center;
-            flex: 1;
-            position: relative;
-        }
-
-        .pdf-stat-item:not(:last-child)::after {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 20%;
-            height: 60%;
-            width: 1px;
-            background: #ffd1dc;
-        }
-
-        .pdf-stat-icon {
-            font-size: 30px;
-            margin-bottom: 5px;
-        }
-
-        .pdf-stat-label {
-            font-weight: 700;
-            color: #555;
-            font-size: 16px;
-            margin-bottom: 5px;
-        }
-
-        .pdf-stat-value {
-            font-size: 28px;
-            font-weight: 900;
-        }
-
-        .pdf-table {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-            margin-bottom: 30px;
-            border: 1px solid #f8bbd0;
-            border-radius: 15px;
-            overflow: hidden;
-            /* Removed table-layout: fixed */
-        }
-
-        .pdf-table th {
-            background-color: #fce4ec;
-            color: #d81b60;
-            padding: 15px 10px;
-            text-align: center;
-            font-weight: 800;
-            font-size: 18px;
-            border-bottom: 2px solid #f8bbd0;
-            border-left: 1px solid #f8bbd0;
-            white-space: nowrap; /* Keep headers on one line */
-        }
-
-        .pdf-table th:last-child {
-            border-left: none;
-        }
-
-        .pdf-table td {
-            padding: 12px 10px;
-            text-align: center;
-            border-bottom: 1px solid #fce4ec;
-            border-left: 1px solid #fce4ec;
-            color: #333;
-            font-size: 17px;
-            white-space: nowrap; /* Added to prevent wrapping */
-            vertical-align: middle;
-        }
-
-        .pdf-table td:last-child {
-            border-left: none;
-        }
-
-        .pdf-table tr:last-child td {
-            border-bottom: none;
-        }
-
-        .pdf-table tr:nth-child(even) {
-            background-color: #fffbfc;
-        }
-
-        .pdf-badge-boy {
-            color: #0284c7;
-            background: #e0f2fe;
-            padding: 4px 12px;
-            border-radius: 10px;
-            font-weight: 700;
-        }
-
-        .pdf-badge-girl {
-            color: #db2777;
-            background: #fdf2f8;
-            padding: 4px 12px;
-            border-radius: 10px;
-            font-weight: 700;
-        }
-
-        .pdf-footer {
-            text-align: center;
-            color: #888;
-            font-size: 15px;
-            margin-top: 40px;
-            border-top: 2px solid #fce4ec;
-            padding-top: 25px;
-            font-weight: 500;
-        }
-
-        .pdf-timestamp {
-            font-size: 12px;
-            color: #aaa;
-            margin-top: 10px;
-        }
-
-        /* Responsive */
         @media (max-width: 600px) {
-            .card {
-                padding: 32px 20px;
-            }
-
-            h1 {
-                font-size: 1.7rem;
-            }
-
-            .gender-selector {
-                gap: 14px;
-            }
-
-            .gender-card {
-                padding: 20px 12px;
-            }
-
-            .gender-icon {
-                font-size: 2.8rem;
-            }
-
-            .gender-label {
-                font-size: 1.1rem;
-            }
-
-            .results-card {
-                padding: 24px 16px;
-            }
-
-            .stats-grid {
-                grid-template-columns: 1fr;
-                gap: 10px;
-            }
-
-            .stat-card {
-                padding: 14px 8px;
-            }
-
-            .stat-card .stat-value {
-                font-size: 1.5rem;
-            }
-
-            .results-header {
-                flex-direction: column;
-                align-items: stretch;
-            }
-
-            .action-buttons {
-                flex-direction: column;
-                gap: 8px;
-            }
-
-            .action-btn {
-                justify-content: center;
-            }
-
-            .results-table-container {
-                overflow-x: auto;
-                -webkit-overflow-scrolling: touch;
-                margin: 0 -5px;
-                padding: 0 5px;
-            }
-
-            .results-table {
-                min-width: 500px;
-                font-size: 0.82rem;
-            }
-
-            .results-table th,
-            .results-table td {
-                padding: 10px 8px;
-            }
+            .card { padding: 32px 20px; }
+            h1 { font-size: 1.7rem; }
+            .gender-selector { gap: 14px; }
+            .gender-card { padding: 20px 12px; }
+            .gender-icon { font-size: 2.8rem; }
+            .gender-label { font-size: 1.1rem; }
         }
     </style>
 </head>
 
 <body>
 
-    <!-- Global Defs for SVG Gradients (Ensures visibility even when parent elements are hidden/none) -->
     <svg style="position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none;" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="genderGradient" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -1324,94 +517,9 @@
       </defs>
     </svg>
 
-    <!-- Background Particles -->
     <div class="bg-particles" id="bgParticles"></div>
-
-    <!-- Confetti Container -->
     <div class="confetti-container" id="confettiContainer"></div>
 
-    <!-- Hidden PDF Template for Predictions -->
-    <div id="pdf-template">
-        <div class="pdf-header">
-            <div class="pdf-title"><span>🎀</span> تقرير الكشف عن المولود <span>🎀</span></div>
-            <div class="pdf-subtitle">سجل توقعات العائلة والأصدقاء</div>
-        </div>
-
-        <div class="pdf-stats-box">
-            <div class="pdf-stat-item">
-                <div class="pdf-stat-icon">👶</div>
-                <div class="pdf-stat-label">إجمالي التوقعات</div>
-                <div id="pdf-total-val" class="pdf-stat-value">0</div>
-            </div>
-            <div class="pdf-stat-item">
-                <div class="pdf-stat-icon">👦</div>
-                <div class="pdf-stat-label" style="color: #0284c7;">توقعوا ولد</div>
-                <div id="pdf-boy-val" class="pdf-stat-value" style="color: #0284c7;">0</div>
-            </div>
-            <div class="pdf-stat-item">
-                <div class="pdf-stat-icon">👧</div>
-                <div class="pdf-stat-label" style="color: #db2777;">توقعوا بنت</div>
-                <div id="pdf-girl-val" class="pdf-stat-value" style="color: #db2777;">0</div>
-            </div>
-        </div>
-
-        <table class="pdf-table">
-            <thead>
-                <tr>
-                    <th style="width: 50px;">م</th>
-                    <th>الاسم</th>
-                    <th>التوقع</th>
-                    <th>صلة القرابة</th>
-                    <th>التاريخ</th>
-                </tr>
-            </thead>
-            <tbody id="pdf-table-body">
-                <!-- Rows will be injected here -->
-            </tbody>
-        </table>
-
-        <div class="pdf-footer">
-            <div>تم استخراج هذا التقرير من النظام الإلكتروني لاحتفالية المولود 💕</div>
-            <div class="pdf-timestamp" id="pdf-timestamp-predictions"></div>
-        </div>
-    </div>
-
-    <!-- Hidden PDF Template for Comments -->
-    <div id="pdf-comments-template">
-        <div class="pdf-header">
-            <div class="pdf-title"><span>💬</span> سجل التهاني والتعليقات <span>💬</span></div>
-            <div class="pdf-subtitle">أجمل اللحظات والكلمات من أحبائنا</div>
-        </div>
-
-        <div class="pdf-stats-box">
-            <div class="pdf-stat-item">
-                <div class="pdf-stat-icon">💌</div>
-                <div class="pdf-stat-label">إجمالي التعليقات</div>
-                <div id="pdf-comments-total-val" class="pdf-stat-value">0</div>
-            </div>
-        </div>
-
-        <table class="pdf-table">
-            <thead>
-                <tr>
-                    <th style="width: 50px;">م</th>
-                    <th style="width: 150px;">الاسم</th>
-                    <th>التعليق</th>
-                    <th style="width: 180px;">التاريخ والوقت</th>
-                </tr>
-            </thead>
-            <tbody id="pdf-comments-table-body">
-                <!-- Rows will be injected here -->
-            </tbody>
-        </table>
-
-        <div class="pdf-footer">
-            <div>تم استخراج سجل التعليقات من النظام الإلكتروني لاحتفالية المولود 💕</div>
-            <div class="pdf-timestamp" id="pdf-timestamp-comments"></div>
-        </div>
-    </div>
-
-    <!-- Success Overlay -->
     <div class="success-overlay" id="successOverlay">
         <div class="success-box">
             <div class="success-checkmark-container" style="margin-top: 10px;">
@@ -1422,59 +530,20 @@
             </div>
             <h2>تم حفظ توقعك!</h2>
             <p>شكراً لمشاركتك 💕</p>
-            <a href="celebration.html" class="submit-btn"
-                style="text-decoration:none; display:inline-block; margin-top:20px;">🎉 ادخل الاحتفالية 🎉</a>
-        </div>
-    </div>
-
-    <!-- PIN Modal -->
-    <div class="pin-modal" id="pinModal">
-        <div class="pin-box">
-            <h3>🔒 أدخل رمز الدخول</h3>
-            <input type="password" class="pin-input" id="pinInput" maxlength="4" placeholder="••••" inputmode="numeric">
-            <div class="pin-error" id="pinError">رمز خاطئ، حاول مرة أخرى</div>
-            <div class="pin-buttons">
-                <button class="pin-confirm" id="pinConfirmBtn">دخول</button>
-                <button class="pin-cancel" id="pinCancelBtn">إلغاء</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- PIN Setup Modal -->
-    <div class="pin-modal" id="pinSetupModal">
-        <div class="pin-box">
-            <h3>🔐 أنشئ رمز دخول للنتائج</h3>
-            <p style="color: #6b7280; font-size: 0.9rem; margin-bottom: 16px;">هذا الرمز سيحمي صفحة النتائج من الزوار
-            </p>
-            <input type="password" class="pin-input" id="pinSetupInput" maxlength="4" placeholder="••••"
-                inputmode="numeric">
-            <div class="pin-error" id="pinSetupError">أدخل 4 أرقام</div>
-            <div class="pin-buttons">
-                <button class="pin-confirm" id="pinSetupConfirmBtn">حفظ</button>
-                <button class="pin-cancel" id="pinSetupCancelBtn">تخطي</button>
-            </div>
+            <a href="celebration.html" class="submit-btn" style="text-decoration:none; display:inline-block; margin-top:20px;">🎉 ادخل الاحتفالية 🎉</a>
         </div>
     </div>
 
     <div class="container">
-
-        <!-- ====== Prediction Page ====== -->
-        <div id="predictionPage" class="page active">
+        <div id="predictionPage">
             <div class="card">
                 <div class="header-emoji">👶</div>
                 <h1>توقع جنس المولود</h1>
                 <p class="subtitle">اختر توقعك وشاركنا رأيك!</p>
 
-                <!-- Live counter -->
                 <div class="live-badge" id="liveBadge" style="display:none;">
                     <span class="live-dot"></span>
                     <span id="liveCount">0</span> توقع حتى الآن
-                </div>
-
-                <!-- Loading -->
-                <div class="loading-spinner" id="loadingSpinner">
-                    <div class="spinner"></div>
-                    <p>جاري التحميل...</p>
                 </div>
 
                 <div id="formArea">
@@ -1500,21 +569,18 @@
 
                         <div class="form-group">
                             <label>📝 اسمك</label>
-                            <input type="text" name="name" id="nameInput" placeholder="اكتب اسمك هنا..." required
-                                maxlength="50">
+                            <input type="text" name="name" id="nameInput" placeholder="اكتب اسمك هنا..." required maxlength="50">
                         </div>
 
                         <div class="form-group">
                             <label>💝 صلة القرابة</label>
-                            <input type="text" name="relation" id="relationInput"
-                                placeholder="مثال: خالة، صديقة، جدة..." required maxlength="50">
+                            <input type="text" name="relation" id="relationInput" placeholder="مثال: خالة، صديقة، جدة..." required maxlength="50">
                         </div>
 
                         <button type="submit" class="submit-btn" id="submitBtn">✨ أرسل توقعك ✨</button>
                     </form>
                 </div>
 
-                <!-- Already Voted State -->
                 <div id="alreadyVoted" class="already-voted" style="display:none;">
                     <div class="success-checkmark-container">
                         <svg class="success-checkmark" viewBox="0 0 52 52">
@@ -1524,94 +590,29 @@
                     </div>
                     <h2>تم تسجيل توقعك!</h2>
                     <p>شكراً لمشاركتك، لقد سجّلت توقعك مسبقاً 💕</p>
-                    <a href="celebration.html" class="submit-btn"
-                        style="text-decoration:none; display:inline-block; margin-top:20px;">🎉 ادخل الاحتفالية 🎉</a>
+                    <a href="celebration.html" class="submit-btn" style="text-decoration:none; display:inline-block; margin-top:20px;">🎉 ادخل الاحتفالية 🎉</a>
                 </div>
-
-                <button class="admin-link" id="adminLink" style="display: none !important;">📊 عرض النتائج</button>
             </div>
 
             <p class="footer-text">صُنع بـ 💕</p>
         </div>
-
-        <!-- ====== Results Page ====== -->
-        <div id="resultsPage" class="page">
-            <div class="results-card">
-                <div class="results-header">
-                    <h2>📊 نتائج التوقعات</h2>
-                    <div class="action-buttons">
-                        <button class="action-btn btn-back" id="backBtn">→ رجوع</button>
-                        <button class="action-btn btn-download" id="downloadBtn" title="تحميل التوقعات">⬇ التوقعات</button>
-                        <button class="action-btn btn-download" id="downloadCommentsBtn" style="background: linear-gradient(135deg, #7c3aed, #a78bfa);" title="تحميل التعليقات">💬 التعليقات</button>
-                        <button class="action-btn btn-delete" id="clearAllBtn">🗑 حذف الكل</button>
-                    </div>
-                </div>
-
-                <!-- Settings Box -->
-                <div class="settings-box">
-                    <div class="settings-info">
-                        <h3>⏱️ وقت الاحتفالية (مباشر)</h3>
-                        <p>قم بتغيير وقت الاحتفالية لجميع الزوار في نفس اللحظة.</p>
-                    </div>
-                    <div class="settings-controls">
-                        <input type="datetime-local" id="adminTargetDate">
-                        <button class="btn-save-time" id="saveTimeBtn">حفظ ونشر الموعد</button>
-                    </div>
-                </div>
-
-                <div id="statsContainer"></div>
-                <div id="progressContainer"></div>
-                <div id="resultsContainer"></div>
-            </div>
-        </div>
-
     </div>
 
-    <!-- API Backend (PHP + MySQL) -->
-
     <script>
-        // ============ API CONFIG ============
         const API_BASE = 'api';
 
-        // ============ DOM ============
-        const predictionPage = document.getElementById('predictionPage');
-        const resultsPage = document.getElementById('resultsPage');
         const predictionForm = document.getElementById('predictionForm');
         const formArea = document.getElementById('formArea');
         const alreadyVoted = document.getElementById('alreadyVoted');
-        const adminLink = document.getElementById('adminLink');
-        const backBtn = document.getElementById('backBtn');
-        const downloadBtn = document.getElementById('downloadBtn');
-        const downloadCommentsBtn = document.getElementById('downloadCommentsBtn');
-        const clearAllBtn = document.getElementById('clearAllBtn');
         const successOverlay = document.getElementById('successOverlay');
         const confettiContainer = document.getElementById('confettiContainer');
-        const loadingSpinner = document.getElementById('loadingSpinner');
         const liveBadge = document.getElementById('liveBadge');
         const liveCount = document.getElementById('liveCount');
 
-        // PIN elements
-        const pinModal = document.getElementById('pinModal');
-        const pinInput = document.getElementById('pinInput');
-        const pinError = document.getElementById('pinError');
-        const pinConfirmBtn = document.getElementById('pinConfirmBtn');
-        const pinCancelBtn = document.getElementById('pinCancelBtn');
-
-        // PIN Setup elements
-        const pinSetupModal = document.getElementById('pinSetupModal');
-        const pinSetupInput = document.getElementById('pinSetupInput');
-        const pinSetupError = document.getElementById('pinSetupError');
-        const pinSetupConfirmBtn = document.getElementById('pinSetupConfirmBtn');
-        const pinSetupCancelBtn = document.getElementById('pinSetupCancelBtn');
-
-        // ============ KEYS ============
-        const PIN_KEY = 'babyGenderPIN';
-        const VOTED_KEY = 'babyGenderVoted';
-
-        // ============ INIT (Dynamic Event Loading) ============
         const urlParams = new URLSearchParams(window.location.search);
         const eventSlug = urlParams.get('event');
-        let eventData = null;
+        const encodedSlug = eventSlug ? encodeURIComponent(eventSlug) : '';
+        const VOTED_KEY = `babyGenderVoted_${eventSlug || 'default'}`;
 
         if (!eventSlug) {
             window.location.href = 'landing.html';
@@ -1621,9 +622,9 @@
 
         async function loadEvent() {
             try {
-                const res = await fetch(`${API_BASE}/events.php?slug=${eventSlug}`);
+                const res = await fetch(`${API_BASE}/events.php?slug=${encodedSlug}`);
                 const data = await res.json();
-                
+
                 if (!data.success) {
                     if (data.status === 'expired') {
                         showExpiredOverlay();
@@ -1633,17 +634,16 @@
                     }
                     return;
                 }
-                
-                eventData = data;
-                document.title = `توقع جنس المولود | ${eventData.baby_name}`;
-                
+
+                // Keep title generic before reveal to avoid spoilers
+                document.title = 'توقع جنس المولود 👶';
+
                 initParticles();
                 checkVotedStatus();
                 listenToLiveCount();
 
-                // Update celebration links to include the event slug
                 document.querySelectorAll('a[href^="celebration.html"]').forEach(link => {
-                    link.href = `celebration.html?event=${eventSlug}`;
+                    link.href = `celebration.html?event=${encodedSlug}`;
                 });
             } catch (e) {
                 console.error(e);
@@ -1663,12 +663,10 @@
             document.body.appendChild(overlay);
         }
 
-        // ============ API DATA FUNCTIONS ============
-        // Poll for live prediction count
         function listenToLiveCount() {
             async function fetchCount() {
                 try {
-                    const res = await fetch(`${API_BASE}/predictions.php?slug=${eventSlug}&count=1`);
+                    const res = await fetch(`${API_BASE}/predictions.php?slug=${encodedSlug}&count=1`);
                     const data = await res.json();
                     const count = parseInt(data.total) || 0;
                     liveCount.textContent = count;
@@ -1680,59 +678,22 @@
                 }
             }
             fetchCount();
-            setInterval(fetchCount, 5000);
+            setInterval(fetchCount, 8000);
         }
 
-        // Add prediction via API
-        function addPrediction(prediction) {
-            return fetch(`${API_BASE}/predictions.php?slug=${eventSlug}`, {
+        async function addPrediction(prediction) {
+            const res = await fetch(`${API_BASE}/predictions.php?slug=${encodedSlug}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(prediction)
-            }).then(res => res.json());
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || 'Failed to save prediction');
+            }
+            return data;
         }
 
-        // Get all predictions via API
-        function getAllPredictions() {
-            return fetch(`${API_BASE}/predictions.php?slug=${eventSlug}`)
-                .then(res => res.json())
-                .then(data => {
-                    if (!Array.isArray(data)) return [];
-                    return data;
-                });
-        }
-
-        // Delete single prediction
-        function deletePrediction(id) {
-            return fetch(`${API_BASE}/predictions.php?slug=${eventSlug}&id=${id}`, {
-                method: 'DELETE'
-            }).then(res => res.json());
-        }
-
-        // Delete all predictions
-        function deleteAllPredictions() {
-            return fetch(`${API_BASE}/predictions.php?slug=${eventSlug}&all=1`, {
-                method: 'DELETE'
-            }).then(res => res.json());
-        }
-
-        // ============ XSS Protection ============
-        function escapeHTML(str) {
-            const div = document.createElement('div');
-            div.textContent = str || '';
-            return div.innerHTML;
-        }
-
-        // ============ PIN (stored locally) ============
-        function getPIN() {
-            return localStorage.getItem(PIN_KEY);
-        }
-
-        function setPIN(pin) {
-            localStorage.setItem(PIN_KEY, pin);
-        }
-
-        // ============ Duplicate Vote Check ============
         function hasVoted() {
             return localStorage.getItem(VOTED_KEY) === 'true';
         }
@@ -1748,7 +709,6 @@
             }
         }
 
-        // ============ Form Submit ============
         predictionForm.addEventListener('submit', function (e) {
             e.preventDefault();
 
@@ -1763,8 +723,6 @@
                 return;
             }
 
-
-            // Disable button
             const submitBtn = document.getElementById('submitBtn');
             submitBtn.disabled = true;
             submitBtn.textContent = 'جاري الإرسال...';
@@ -1777,17 +735,13 @@
                 timestamp: Date.now()
             };
 
-            // Save locally for celebration page
-            localStorage.setItem('celebPrediction', prediction.gender);
-            localStorage.setItem('celebVisitor', prediction.name);
+            localStorage.setItem(`celebPrediction_${eventSlug}`, prediction.gender);
+            localStorage.setItem(`celebVisitor_${eventSlug}`, prediction.name);
 
-            // Save to API
             addPrediction(prediction)
                 .then(() => {
                     markVoted();
-
-                    // Show success
-                    showSuccess();
+                    successOverlay.classList.add('show');
                     launchConfetti();
 
                     setTimeout(() => {
@@ -1804,12 +758,6 @@
                 });
         });
 
-        // ============ Success Overlay ============
-        function showSuccess() {
-            successOverlay.classList.add('show');
-        }
-
-        // ============ Confetti ============
         function launchConfetti() {
             const colors = ['#4facfe', '#f093fb', '#f5576c', '#a855f7', '#fbbf24', '#34d399', '#00f2fe'];
             for (let i = 0; i < 60; i++) {
@@ -1827,7 +775,6 @@
             setTimeout(() => { confettiContainer.innerHTML = ''; }, 4000);
         }
 
-        // ============ Background Particles ============
         function initParticles() {
             const emojis = ['👶', '🎀', '🍼', '⭐', '💕', '🌸', '✨', '🧸'];
             const container = document.getElementById('bgParticles');
@@ -1842,409 +789,7 @@
                 container.appendChild(p);
             }
         }
-
-        // ============ Admin / Results Navigation ============
-        adminLink.addEventListener('click', function () {
-            // Use fixed PIN 2030 for everyone
-            pinModal.classList.add('show');
-            pinInput.value = '';
-            pinError.style.display = 'none';
-            pinInput.focus();
-        });
-
-        // PIN Verify
-        pinConfirmBtn.addEventListener('click', function () {
-            const val = pinInput.value.trim();
-            if (val === eventData.admin_pin) { // Dynamic custom PIN from event settings
-                pinModal.classList.remove('show');
-                goToResults();
-            } else {
-                pinError.style.display = 'block';
-                pinInput.value = '';
-                pinInput.focus();
-            }
-        });
-
-
-        pinCancelBtn.addEventListener('click', function () {
-            pinModal.classList.remove('show');
-        });
-
-        // Enter key for PIN inputs
-        pinInput.addEventListener('keydown', e => { if (e.key === 'Enter') pinConfirmBtn.click(); });
-        pinSetupInput.addEventListener('keydown', e => { if (e.key === 'Enter') pinSetupConfirmBtn.click(); });
-
-        function goToResults() {
-            predictionPage.classList.remove('active');
-            resultsPage.classList.add('active');
-            displayResults();
-        }
-
-        backBtn.addEventListener('click', function () {
-            resultsPage.classList.remove('active');
-            predictionPage.classList.add('active');
-        });
-
-        // ============ Display Results (from API) ============
-        function displayResults() {
-            const statsContainer = document.getElementById('statsContainer');
-            const progressContainer = document.getElementById('progressContainer');
-            const resultsContainer = document.getElementById('resultsContainer');
-
-            // Show loading state
-            resultsContainer.innerHTML = '<div class="loading-spinner show"><div class="spinner"></div><p>جاري تحميل التوقعات...</p></div>';
-            statsContainer.innerHTML = '';
-            progressContainer.innerHTML = '';
-
-            getAllPredictions().then(predictions => {
-                if (predictions.length === 0) {
-                    resultsContainer.innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-icon">📭</div>
-                        <h3>لا توجد توقعات بعد</h3>
-                        <p>شارك الرابط مع العائلة والأصدقاء!</p>
-                    </div>
-                `;
-                    statsContainer.innerHTML = '';
-                    progressContainer.innerHTML = '';
-                    return;
-                }
-
-                // Sort by timestamp (newest first in table, but keep order)
-                predictions.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-
-                const boys = predictions.filter(p => p.gender === 'boy').length;
-                const girls = predictions.filter(p => p.gender === 'girl').length;
-                const total = predictions.length;
-                const boyPct = total > 0 ? Math.round((boys / total) * 100) : 0;
-                const girlPct = 100 - boyPct;
-
-                // Stats
-                statsContainer.innerHTML = `
-                <div class="stats-grid">
-                    <div class="stat-card stat-total">
-                        <div class="stat-label">إجمالي التوقعات</div>
-                        <div class="stat-value">${total}</div>
-                    </div>
-                    <div class="stat-card stat-boys">
-                        <div class="stat-label">👦 ولد</div>
-                        <div class="stat-value">${boys}</div>
-                    </div>
-                    <div class="stat-card stat-girls">
-                        <div class="stat-label">👧 بنت</div>
-                        <div class="stat-value">${girls}</div>
-                    </div>
-                </div>
-            `;
-
-                // Progress Bar
-                progressContainer.innerHTML = `
-                <div class="progress-container">
-                    <div class="progress-labels">
-                        <span class="boy-pct">👦 ولد ${boyPct}%</span>
-                        <span class="girl-pct">👧 بنت ${girlPct}%</span>
-                    </div>
-                    <div class="progress-bar">
-                        <div class="progress-fill-boy" style="width: ${boyPct}%"></div>
-                        <div class="progress-fill-girl" style="width: ${girlPct}%"></div>
-                    </div>
-                </div>
-            `;
-
-                // Table
-                let rows = '';
-                predictions.forEach((pred, i) => {
-                    const genderText = pred.gender === 'boy' ? '👦 ولد' : '👧 بنت';
-                    const badgeClass = pred.gender === 'boy' ? 'badge-boy' : 'badge-girl';
-                    rows += `
-                    <tr>
-                        <td>${i + 1}</td>
-                        <td>${escapeHTML(pred.name)}</td>
-                        <td><span class="badge ${badgeClass}">${genderText}</span></td>
-                        <td>${escapeHTML(pred.relation)}</td>
-                        <td>${escapeHTML(pred.date_text || pred.date || '')}</td>
-                        <td><button class="delete-row-btn" data-key="${pred.id}" title="حذف">✕</button></td>
-                    </tr>
-                `;
-                });
-
-                resultsContainer.innerHTML = `
-                <div class="results-table-container">
-                    <table class="results-table">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>الاسم</th>
-                                <th>التوقع</th>
-                                <th>القرابة</th>
-                                <th>التاريخ</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>
-            `;
-
-                // Bind delete buttons
-                resultsContainer.querySelectorAll('.delete-row-btn').forEach(btn => {
-                    btn.addEventListener('click', function () {
-                        const key = this.getAttribute('data-key');
-                        if (confirm('هل تريد حذف هذا التوقع؟')) {
-                            deletePrediction(key).then(() => {
-                                displayResults();
-                            });
-                        }
-                    });
-                });
-            }).catch(error => {
-                console.error('Error loading predictions:', error);
-                resultsContainer.innerHTML = `
-                <div class="empty-state">
-                    <div class="empty-icon">⚠️</div>
-                    <h3>حدث خطأ</h3>
-                    <p>تعذر تحميل التوقعات. تحقق من اتصال الإنترنت.</p>
-                </div>
-            `;
-            });
-        }
-
-        // ============ Clear All ============
-        clearAllBtn.addEventListener('click', function () {
-            if (confirm('هل أنت متأكد من حذف جميع التوقعات؟\nلا يمكن التراجع عن هذا!')) {
-                deleteAllPredictions().then(() => {
-                    displayResults();
-                });
-            }
-        });
-
-        // ============ PDF Helper: render a page template to canvas ============
-        function createPdfPageHtml(headerHtml, rows, columns, pageNum, totalLabel) {
-            let html = '<div style="width:800px;background:#fff;padding:40px 35px;font-family:Tajawal,sans-serif;direction:rtl;">';
-            if (headerHtml) html += headerHtml;
-            html += '<table style="width:100%;border-collapse:separate;border-spacing:0;border:1px solid #f8bbd0;border-radius:12px;overflow:hidden;">';
-            html += '<thead><tr>';
-            columns.forEach(col => {
-                html += '<th style="background:#fce4ec;color:#d81b60;padding:14px 8px;font-weight:800;font-size:16px;border-bottom:2px solid #f8bbd0;white-space:nowrap;">' + col + '</th>';
-            });
-            html += '</tr></thead><tbody>';
-            html += rows;
-            html += '</tbody></table>';
-            html += '<div style="text-align:center;color:#999;font-size:12px;margin-top:20px;padding-top:12px;border-top:1px solid #fce4ec;">';
-            html += totalLabel + ' — صفحة ' + pageNum + ' — ' + new Date().toLocaleString('ar-EG');
-            html += '</div></div>';
-            return html;
-        }
-
-        async function renderPageToPdf(pdf, htmlContent, pdfW, margin, isFirstPage) {
-            const wrapper = document.createElement('div');
-            wrapper.style.cssText = 'position:absolute;left:-9999px;top:0;';
-            wrapper.innerHTML = htmlContent;
-            document.body.appendChild(wrapper);
-            try {
-                const canvas = await html2canvas(wrapper.firstChild, {
-                    scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false, windowWidth: 800
-                });
-                const imgData = canvas.toDataURL('image/jpeg', 0.95);
-                const imgW = pdfW - margin * 2;
-                const imgH = (canvas.height * imgW) / canvas.width;
-                if (!isFirstPage) pdf.addPage();
-                pdf.addImage(imgData, 'JPEG', margin, margin, imgW, imgH);
-            } finally {
-                document.body.removeChild(wrapper);
-            }
-        }
-
-        // ============ Download PDF (Predictions) ============
-        downloadBtn.addEventListener('click', async function () {
-            const originalBtnText = downloadBtn.innerHTML;
-            downloadBtn.innerHTML = '⏳ جاري التجهيز...';
-            downloadBtn.disabled = true;
-            try {
-                const predictions = await getAllPredictions();
-                if (predictions.length === 0) {
-                    alert('لا توجد بيانات لتحميلها');
-                    downloadBtn.innerHTML = originalBtnText;
-                    downloadBtn.disabled = false;
-                    return;
-                }
-                predictions.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-                const boys = predictions.filter(p => p.gender === 'boy').length;
-                const girls = predictions.length - boys;
-                const total = predictions.length;
-
-                const { jsPDF } = window.jspdf;
-                const pdf = new jsPDF('p', 'mm', 'a4');
-                const pdfW = pdf.internal.pageSize.getWidth();
-                const margin = 10;
-                const ROWS_FIRST = 14;
-                const ROWS_OTHER = 22;
-                const columns = ['م', 'الاسم', 'التوقع', 'صلة القرابة', 'التاريخ'];
-
-                const headerHtml = `
-                    <div style="text-align:center;margin-bottom:25px;border-bottom:3px double #f8bbd0;padding-bottom:20px;">
-                        <div style="color:#d81b60;font-size:30px;font-weight:800;margin-bottom:8px;">🎀 تقرير الكشف عن المولود 🎀</div>
-                        <div style="color:#666;font-size:17px;">سجل توقعات العائلة والأصدقاء</div>
-                    </div>
-                    <div style="display:flex;justify-content:space-around;margin-bottom:25px;background:linear-gradient(135deg,#fff0f5,#fff);border:2px solid #ffd1dc;border-radius:16px;padding:20px;">
-                        <div style="text-align:center;flex:1;"><div style="font-size:24px;">👶</div><div style="font-weight:700;color:#555;font-size:14px;">إجمالي</div><div style="font-size:26px;font-weight:900;">${total}</div></div>
-                        <div style="text-align:center;flex:1;border-right:1px solid #ffd1dc;border-left:1px solid #ffd1dc;"><div style="font-size:24px;">👦</div><div style="font-weight:700;color:#0284c7;font-size:14px;">ولد</div><div style="font-size:26px;font-weight:900;color:#0284c7;">${boys}</div></div>
-                        <div style="text-align:center;flex:1;"><div style="font-size:24px;">👧</div><div style="font-weight:700;color:#db2777;font-size:14px;">بنت</div><div style="font-size:26px;font-weight:900;color:#db2777;">${girls}</div></div>
-                    </div>`;
-
-                let currentRow = 0;
-                let pageNum = 0;
-                while (currentRow < predictions.length) {
-                    const isFirst = pageNum === 0;
-                    const count = isFirst ? ROWS_FIRST : ROWS_OTHER;
-                    const pageRows = predictions.slice(currentRow, currentRow + count);
-                    let rowsHtml = '';
-                    pageRows.forEach((pred, i) => {
-                        const idx = currentRow + i + 1;
-                        const bg = i % 2 === 0 ? '#fff' : '#fffbfc';
-                        const gText = pred.gender === 'boy' ? 'ولد' : 'بنت';
-                        const gEmoji = pred.gender === 'boy' ? '👦' : '👧';
-                        const bStyle = pred.gender === 'boy'
-                            ? 'color:#0284c7;background:#e0f2fe;padding:3px 10px;border-radius:8px;font-weight:700;'
-                            : 'color:#db2777;background:#fdf2f8;padding:3px 10px;border-radius:8px;font-weight:700;';
-                        rowsHtml += '<tr style="background:' + bg + ';">';
-                        rowsHtml += '<td style="padding:11px 8px;text-align:center;border-bottom:1px solid #fce4ec;font-size:15px;">' + idx + '</td>';
-                        rowsHtml += '<td style="padding:11px 8px;text-align:center;border-bottom:1px solid #fce4ec;font-size:15px;font-weight:800;color:#1e1b4b;">' + escapeHTML(pred.name) + '</td>';
-                        rowsHtml += '<td style="padding:11px 8px;text-align:center;border-bottom:1px solid #fce4ec;font-size:15px;"><span style="' + bStyle + '">' + gEmoji + ' ' + gText + '</span></td>';
-                        rowsHtml += '<td style="padding:11px 8px;text-align:center;border-bottom:1px solid #fce4ec;font-size:15px;">' + escapeHTML(pred.relation || '-') + '</td>';
-                        rowsHtml += '<td style="padding:11px 8px;text-align:center;border-bottom:1px solid #fce4ec;font-size:13px;color:#666;">' + escapeHTML(pred.date || '-') + '</td>';
-                        rowsHtml += '</tr>';
-                    });
-                    const header = isFirst ? headerHtml : '';
-                    const pageHtml = createPdfPageHtml(header, rowsHtml, columns, pageNum + 1, 'تقرير التوقعات');
-                    await renderPageToPdf(pdf, pageHtml, pdfW, margin, pageNum === 0);
-                    currentRow += count;
-                    pageNum++;
-                }
-                pdf.save('توقعات_المولود.pdf');
-            } catch (error) {
-                console.error('Error:', error);
-                alert('حدث خطأ أثناء إنشاء الملف');
-            }
-            downloadBtn.innerHTML = originalBtnText;
-            downloadBtn.disabled = false;
-        });
-
-        // ============ Download PDF (Comments) ============
-        downloadCommentsBtn.addEventListener('click', async function () {
-            const originalBtnText = downloadCommentsBtn.innerHTML;
-            downloadCommentsBtn.innerHTML = '⏳ جاري التجهيز...';
-            downloadCommentsBtn.disabled = true;
-            try {
-                const res = await fetch(`${API_BASE}/chat.php?slug=${eventSlug}`);
-                const messages = await res.json();
-                if (!Array.isArray(messages) || messages.length === 0) {
-                    alert('لا توجد تعليقات لتحميلها');
-                    downloadCommentsBtn.innerHTML = originalBtnText;
-                    downloadCommentsBtn.disabled = false;
-                    return;
-                }
-
-                const { jsPDF } = window.jspdf;
-                const pdf = new jsPDF('p', 'mm', 'a4');
-                const pdfW = pdf.internal.pageSize.getWidth();
-                const margin = 10;
-                const ROWS_FIRST = 14;
-                const ROWS_OTHER = 22;
-                const columns = ['م', 'الاسم', 'التعليق', 'التاريخ والوقت'];
-
-                const headerHtml = `
-                    <div style="text-align:center;margin-bottom:25px;border-bottom:3px double #c4b5fd;padding-bottom:20px;">
-                        <div style="color:#7c3aed;font-size:30px;font-weight:800;margin-bottom:8px;">💬 سجل التهاني والتعليقات 💬</div>
-                        <div style="color:#666;font-size:17px;">أجمل الكلمات من أحبائنا</div>
-                    </div>
-                    <div style="display:flex;justify-content:center;margin-bottom:25px;background:linear-gradient(135deg,#f5f3ff,#fff);border:2px solid #c4b5fd;border-radius:16px;padding:20px;">
-                        <div style="text-align:center;"><div style="font-size:24px;">💌</div><div style="font-weight:700;color:#555;font-size:14px;">إجمالي التعليقات</div><div style="font-size:26px;font-weight:900;color:#7c3aed;">${messages.length}</div></div>
-                    </div>`;
-
-                let currentRow = 0;
-                let pageNum = 0;
-                while (currentRow < messages.length) {
-                    const isFirst = pageNum === 0;
-                    const count = isFirst ? ROWS_FIRST : ROWS_OTHER;
-                    const pageRows = messages.slice(currentRow, currentRow + count);
-                    let rowsHtml = '';
-                    pageRows.forEach((msg, i) => {
-                        const idx = currentRow + i + 1;
-                        const bg = i % 2 === 0 ? '#fff' : '#faf8ff';
-                        const dateStr = msg.ts ? new Date(parseInt(msg.ts)).toLocaleString('ar-EG') : '-';
-                        rowsHtml += '<tr style="background:' + bg + ';">';
-                        rowsHtml += '<td style="padding:11px 8px;text-align:center;border-bottom:1px solid #ede9fe;font-size:15px;">' + idx + '</td>';
-                        rowsHtml += '<td style="padding:11px 8px;text-align:center;border-bottom:1px solid #ede9fe;font-size:15px;font-weight:800;color:#1e1b4b;">' + escapeHTML(msg.name) + '</td>';
-                        rowsHtml += '<td style="padding:11px 8px;text-align:right;border-bottom:1px solid #ede9fe;font-size:15px;line-height:1.4;">' + escapeHTML(msg.text) + '</td>';
-                        rowsHtml += '<td style="padding:11px 8px;text-align:center;border-bottom:1px solid #ede9fe;font-size:13px;color:#666;">' + escapeHTML(dateStr) + '</td>';
-                        rowsHtml += '</tr>';
-                    });
-                    const header = isFirst ? headerHtml : '';
-                    const pageHtml = createPdfPageHtml(header, rowsHtml, columns, pageNum + 1, 'سجل التعليقات');
-                    await renderPageToPdf(pdf, pageHtml, pdfW, margin, pageNum === 0);
-                    currentRow += count;
-                    pageNum++;
-                }
-                pdf.save('تعليقات_الاحتفالية.pdf');
-            } catch (error) {
-                console.error('Error:', error);
-                alert('حدث خطأ أثناء إنشاء الملف');
-            }
-            downloadCommentsBtn.innerHTML = originalBtnText;
-            downloadCommentsBtn.disabled = false;
-        });
-
-
-        // ============ Admin Target Date Control ============
-        const adminTargetDate = document.getElementById('adminTargetDate');
-        const saveTimeBtn = document.getElementById('saveTimeBtn');
-
-        // Load initial target date from API
-        async function loadTargetDate() {
-            try {
-                const res = await fetch(`${API_BASE}/settings.php?key=targetDate&slug=${eventSlug}`);
-                const data = await res.json();
-                if (data.value) {
-                    const formatted = data.value.replace(' ', 'T').slice(0, 16);
-                    adminTargetDate.value = formatted;
-                }
-            } catch (e) {
-                console.log('Failed to load target date:', e);
-            }
-        }
-        loadTargetDate();
-
-        saveTimeBtn.addEventListener('click', async () => {
-            const val = adminTargetDate.value;
-            if (!val) {
-                alert('الرجاء تحديد التاريخ والوقت أولاً');
-                return;
-            }
-
-            saveTimeBtn.disabled = true;
-            saveTimeBtn.textContent = 'جاري الحفظ...';
-
-            try {
-                const dateVal = val.replace('T', ' ') + ':00';
-                const res = await fetch(`${API_BASE}/settings.php`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ key: 'targetDate', value: dateVal, slug: eventSlug })
-                });
-                const result = await res.json();
-                if (result.success) {
-                    alert('تم نشر الموعد بنجاح لجميع الزوار! 🚀');
-                } else {
-                    alert('حدث خطأ أثناء الحفظ');
-                }
-            } catch (err) {
-                alert('حدث خطأ أثناء الحفظ');
-                console.error(err);
-            }
-            saveTimeBtn.disabled = false;
-            saveTimeBtn.textContent = 'حفظ ونشر الموعد';
-        });
     </script>
 
 </body>
+</html>
