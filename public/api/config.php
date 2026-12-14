@@ -1,8 +1,10 @@
 <?php
 // ============ ENVIRONMENT LOADER ============
 $ENV_CONFIG = [];
+$ENV_FILE_LOADED = false;
 $envCandidates = [
     __DIR__ . '/env.php',
+    dirname(__DIR__, 1) . '/env.php',
     dirname(__DIR__, 2) . '/env.php',
     dirname(__DIR__, 3) . '/baby-env.php',
     dirname(__DIR__, 3) . '/env.php',
@@ -12,6 +14,7 @@ foreach ($envCandidates as $envFile) {
         $loadedEnv = require $envFile;
         if (is_array($loadedEnv)) {
             $ENV_CONFIG = $loadedEnv;
+            $ENV_FILE_LOADED = true;
             break;
         }
     }
@@ -135,24 +138,38 @@ function isValidCustomCardImage($str) {
 }
 
 // ============ DATABASE CONNECTION ============
-$DB_HOST = envVal('DB_HOST', 'localhost');
-$DB_NAME = envVal('DB_NAME', '');
-$DB_USER = envVal('DB_USER', '');
-$DB_PASS = envVal('DB_PASS', '');
+function createPdoConnection() {
+    $dbHost = envVal('DB_HOST', 'localhost');
+    $dbName = envVal('DB_NAME', '');
+    $dbUser = envVal('DB_USER', '');
+    $dbPass = envVal('DB_PASS', '');
 
-try {
-    $pdo = new PDO(
-        "mysql:host=$DB_HOST;dbname=$DB_NAME;charset=utf8mb4",
-        $DB_USER,
-        $DB_PASS,
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci"
-        ]
-    );
-    $pdo->exec("SET time_zone = " . $pdo->quote(date('P')));
-} catch (PDOException $e) {
-    error_log('Database connection failed: ' . $e->getMessage());
-    jsonResponse(['error' => 'حدث خطأ في الاتصال بقاعدة البيانات'], 500);
+    $options = [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci"
+    ];
+
+    try {
+        $conn = new PDO("mysql:host=$dbHost;dbname=$dbName;charset=utf8mb4", $dbUser, $dbPass, $options);
+    } catch (PDOException $e) {
+        if ($dbHost === 'localhost' && intval($e->getCode()) === 2002) {
+            $conn = new PDO("mysql:host=127.0.0.1;dbname=$dbName;charset=utf8mb4", $dbUser, $dbPass, $options);
+        } else {
+            throw $e;
+        }
+    }
+
+    $conn->exec("SET time_zone = " . $conn->quote(date('P')));
+    return $conn;
+}
+
+$pdo = null;
+if (!defined('MIGRATE_DEFER_DB')) {
+    try {
+        $pdo = createPdoConnection();
+    } catch (PDOException $e) {
+        error_log('Database connection failed: ' . $e->getMessage());
+        jsonResponse(['error' => 'حدث خطأ في الاتصال بقاعدة البيانات'], 500);
+    }
 }

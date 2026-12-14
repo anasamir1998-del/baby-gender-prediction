@@ -6,16 +6,37 @@
  *   or header `X-Setup-Token: YOUR_SETUP_TOKEN`
  */
 
+define('MIGRATE_DEFER_DB', true);
 require_once 'config.php';
 
 $isCli = (php_sapi_name() === 'cli');
 if (!$isCli) {
+    if (!$ENV_FILE_LOADED && getenv('DB_NAME') === false) {
+        jsonResponse([
+            'error' => 'لم يتم العثور على ملف env.php على الخادم',
+            'env_loaded' => false
+        ], 500);
+    }
+
     $expectedToken = (string) envVal('SETUP_TOKEN', '');
     $providedToken = (string) ($_SERVER['HTTP_X_SETUP_TOKEN'] ?? ($_GET['token'] ?? ''));
 
     if ($expectedToken === '' || $providedToken === '' || !hash_equals($expectedToken, $providedToken)) {
         jsonResponse(['error' => 'غير مصرح بتنفيذ الترحيل'], 403);
     }
+}
+
+try {
+    $pdo = createPdoConnection();
+} catch (PDOException $e) {
+    error_log('Migration DB connection failed: ' . $e->getMessage());
+    jsonResponse([
+        'error' => 'فشل الاتصال بقاعدة البيانات',
+        'db_error' => $e->getMessage(),
+        'db_host' => envVal('DB_HOST', 'localhost'),
+        'db_name' => envVal('DB_NAME', ''),
+        'db_user' => envVal('DB_USER', '')
+    ], 500);
 }
 
 try {
@@ -155,5 +176,8 @@ try {
     ]);
 } catch (PDOException $e) {
     error_log('Migration error: ' . $e->getMessage());
-    jsonResponse(['error' => 'فشل ترحيل قاعدة البيانات'], 500);
+    jsonResponse([
+        'error' => 'فشل ترحيل قاعدة البيانات',
+        'migration_error' => $e->getMessage()
+    ], 500);
 }
