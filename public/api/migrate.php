@@ -23,7 +23,7 @@ try {
         id INT AUTO_INCREMENT PRIMARY KEY,
         email VARCHAR(100) UNIQUE NOT NULL,
         password_hash VARCHAR(255) NOT NULL,
-        trial_ends_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        trial_ends_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         subscription_status ENUM('trial', 'active', 'expired') DEFAULT 'trial',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
@@ -35,7 +35,7 @@ try {
         baby_name VARCHAR(100) DEFAULT 'لم يُحدد',
         sub_baby_name VARCHAR(100) DEFAULT '',
         revealed_gender ENUM('boy', 'girl') DEFAULT 'girl',
-        target_date TIMESTAMP NULL,
+        target_date DATETIME NULL,
         admin_pin VARCHAR(20) DEFAULT '2030',
         suspense_messages TEXT NULL,
         custom_card_image LONGTEXT NULL,
@@ -103,12 +103,12 @@ try {
 
     // Self-healing schema updates for older installations
     $alterChecks = [
-        ['events', 'target_date', "ALTER TABLE events ADD COLUMN target_date TIMESTAMP NULL AFTER revealed_gender"],
+        ['events', 'target_date', "ALTER TABLE events ADD COLUMN target_date DATETIME NULL AFTER revealed_gender"],
         ['events', 'admin_pin', "ALTER TABLE events ADD COLUMN admin_pin VARCHAR(20) DEFAULT '2030' AFTER target_date"],
         ['events', 'suspense_messages', "ALTER TABLE events ADD COLUMN suspense_messages TEXT NULL AFTER admin_pin"],
         ['events', 'custom_card_image', "ALTER TABLE events ADD COLUMN custom_card_image LONGTEXT NULL"],
         ['users', 'subscription_status', "ALTER TABLE users ADD COLUMN subscription_status ENUM('trial', 'active', 'expired') DEFAULT 'trial'"],
-        ['users', 'trial_ends_at', "ALTER TABLE users ADD COLUMN trial_ends_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
+        ['users', 'trial_ends_at', "ALTER TABLE users ADD COLUMN trial_ends_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP"],
         ['predictions', 'event_id', "ALTER TABLE predictions ADD COLUMN event_id INT DEFAULT NULL AFTER id, ADD INDEX idx_event_id (event_id)"],
         ['live_chat', 'event_id', "ALTER TABLE live_chat ADD COLUMN event_id INT DEFAULT NULL AFTER id, ADD INDEX idx_event_id (event_id)"],
         ['reactions', 'event_id', "ALTER TABLE reactions ADD COLUMN event_id INT DEFAULT NULL AFTER id, ADD INDEX idx_event_id (event_id)"],
@@ -122,6 +122,10 @@ try {
             $pdo->exec($sql);
         }
     }
+
+    // Ensure trial_ends_at and target_date use DATETIME so dates beyond 2038 work in MySQL 8+
+    $pdo->exec("ALTER TABLE users MODIFY COLUMN trial_ends_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP");
+    $pdo->exec("ALTER TABLE events MODIFY COLUMN target_date DATETIME NULL");
 
     // Optional admin seeding only when configured in env.php
     $adminSeeded = false;
