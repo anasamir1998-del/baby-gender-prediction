@@ -1,11 +1,19 @@
 <?php
 // ============ ENVIRONMENT LOADER ============
 $ENV_CONFIG = [];
-$envFile = __DIR__ . '/env.php';
-if (is_file($envFile)) {
-    $loadedEnv = require $envFile;
-    if (is_array($loadedEnv)) {
-        $ENV_CONFIG = $loadedEnv;
+$envCandidates = [
+    __DIR__ . '/env.php',
+    dirname(__DIR__, 2) . '/env.php',
+    dirname(__DIR__, 3) . '/baby-env.php',
+    dirname(__DIR__, 3) . '/env.php',
+];
+foreach ($envCandidates as $envFile) {
+    if (is_file($envFile)) {
+        $loadedEnv = require $envFile;
+        if (is_array($loadedEnv)) {
+            $ENV_CONFIG = $loadedEnv;
+            break;
+        }
     }
 }
 
