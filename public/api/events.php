@@ -19,6 +19,8 @@ function ensureEventFeatureColumns(PDO $pdo) {
     $checks = [
         ['card_theme', "ALTER TABLE events ADD COLUMN card_theme VARCHAR(30) DEFAULT 'auto'"],
         ['reveal_mode', "ALTER TABLE events ADD COLUMN reveal_mode ENUM('auto', 'balloon') DEFAULT 'auto'"],
+        ['music_enabled', "ALTER TABLE events ADD COLUMN music_enabled TINYINT(1) DEFAULT 1"],
+        ['trivia_questions', "ALTER TABLE events ADD COLUMN trivia_questions TEXT NULL"],
     ];
     foreach ($checks as [$col, $sql]) {
         $stmt = $pdo->prepare("SHOW COLUMNS FROM events LIKE ?");
@@ -38,7 +40,7 @@ if ($method === 'GET' && isset($_GET['slug'])) {
         jsonResponse(['error' => 'الرابط المخصص مطلوب'], 400);
     }
 
-    $queryPublic = "SELECT e.id, e.user_id, e.slug, e.baby_name, e.sub_baby_name, e.revealed_gender, e.target_date, e.suspense_messages, e.card_theme, e.reveal_mode, (e.custom_card_image IS NOT NULL AND e.custom_card_image != '') AS has_custom_card, u.subscription_status, u.trial_ends_at 
+    $queryPublic = "SELECT e.id, e.user_id, e.slug, e.baby_name, e.sub_baby_name, e.revealed_gender, e.target_date, e.suspense_messages, e.card_theme, e.reveal_mode, e.music_enabled, e.trivia_questions, (e.custom_card_image IS NOT NULL AND e.custom_card_image != '') AS has_custom_card, u.subscription_status, u.trial_ends_at 
         FROM events e 
         JOIN users u ON e.user_id = u.id 
         WHERE e.slug = ?";
@@ -62,22 +64,26 @@ if ($method === 'GET' && isset($_GET['slug'])) {
         jsonResponse(['error' => 'الاحتفالية غير موجودة'], 404);
     }
 
+    $now = time();
+    $targetTs = !empty($event['target_date']) ? strtotime($event['target_date']) : null;
+    $isRevealed = ($targetTs !== null && $targetTs !== false && $now >= $targetTs);
+    $keepsakeMode = false;
+
     if (isEventExpired($event)) {
         if ($event['subscription_status'] !== 'expired') {
             $update = $pdo->prepare("UPDATE users SET subscription_status = 'expired' WHERE id = ?");
             $update->execute([$event['user_id']]);
         }
 
-        jsonResponse([
-            'success' => false,
-            'status' => 'expired',
-            'message' => 'عذراً، انتهت صلاحية اشتراك هذه الاحتفالية.'
-        ]);
+        if (!$isRevealed) {
+            jsonResponse([
+                'success' => false,
+                'status' => 'expired',
+                'message' => 'عذراً، انتهت صلاحية اشتراك هذه الاحتفالية.'
+            ]);
+        }
+        $keepsakeMode = true;
     }
-
-    $now = time();
-    $targetTs = !empty($event['target_date']) ? strtotime($event['target_date']) : null;
-    $isRevealed = ($targetTs !== null && $targetTs !== false && $now >= $targetTs);
 
     $response = [
         'success' => true,
@@ -86,9 +92,12 @@ if ($method === 'GET' && isset($_GET['slug'])) {
         'target_date_iso' => formatTargetDateIso($event['target_date']),
         'server_time_ms' => (int) round(microtime(true) * 1000),
         'is_revealed' => $isRevealed,
-        'status' => $event['subscription_status'],
+        'keepsake_mode' => $keepsakeMode,
+        'status' => $keepsakeMode ? 'keepsake' : $event['subscription_status'],
         'suspense_messages' => $event['suspense_messages'],
         'reveal_mode' => $event['reveal_mode'] ?: 'auto',
+        'music_enabled' => isset($event['music_enabled']) ? (bool) intval($event['music_enabled']) : true,
+        'trivia_questions' => $event['trivia_questions'] ?? null,
         'has_custom_card' => (bool) $event['has_custom_card'],
     ];
 
@@ -122,6 +131,7 @@ switch ($method) {
             $event['target_date_iso'] = formatTargetDateIso($event['target_date']);
             if (empty($event['card_theme'])) $event['card_theme'] = 'auto';
             if (empty($event['reveal_mode'])) $event['reveal_mode'] = 'auto';
+            $event['music_enabled'] = isset($event['music_enabled']) ? (bool) intval($event['music_enabled']) : true;
             jsonResponse(['success' => true, 'event' => $event]);
         } else {
             jsonResponse(['success' => true, 'event' => null, 'message' => 'لا توجد احتفالية نشطة لهذا الحساب بعد']);
@@ -139,7 +149,34 @@ switch ($method) {
         $cardTheme = in_array($rawTheme, $ALLOWED_THEMES, true) ? $rawTheme : 'auto';
         $rawMode = (string) ($data['reveal_mode'] ?? 'auto');
         $revealMode = in_array($rawMode, $ALLOWED_MODES, true) ? $rawMode : 'auto';
+        $musicEnabled = array_key_exists('music_enabled', $data) ? ($data['music_enabled'] ? 1 : 0) : 1;
         $targetDateRaw = trim((string) ($data['target_date'] ?? ''));
+
+        $triviaRaw = $data['trivia_questions'] ?? null;
+        $triviaQuestions = null;
+        if (is_array($triviaRaw)) {
+            $cleanedTrivia = [];
+            foreach (array_slice($triviaRaw, 0, 5) as $item) {
+                $qText = mb_substr(sanitize($item['question'] ?? ''), 0, 180);
+                $optsRaw = is_array($item['options'] ?? null) ? $item['options'] : [];
+                $opts = [];
+                foreach (array_slice($optsRaw, 0, 4) as $opt) {
+                    $cleanOpt = mb_substr(sanitize((string) $opt), 0, 80);
+                    if ($cleanOpt !== '') $opts[] = $cleanOpt;
+                }
+                if ($qText !== '' && count($opts) >= 2) {
+                    $correctIdx = max(0, min(count($opts) - 1, intval($item['correct'] ?? 0)));
+                    $cleanedTrivia[] = [
+                        'question' => $qText,
+                        'options' => $opts,
+                        'correct' => $correctIdx,
+                    ];
+                }
+            }
+            if (!empty($cleanedTrivia)) {
+                $triviaQuestions = json_encode($cleanedTrivia, JSON_UNESCAPED_UNICODE);
+            }
+        }
         $slug = strtolower(trim(sanitize($data['slug'] ?? '')));
         $adminPin = mb_substr(sanitize($data['admin_pin'] ?? '2030'), 0, 20);
         $customCardImage = (string) ($data['custom_card_image'] ?? '');
@@ -199,12 +236,12 @@ switch ($method) {
         $stmt->execute([$userId]);
         $existingEvent = $stmt->fetch();
 
-        $saveFn = function () use ($pdo, $existingEvent, $slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $cardTheme, $revealMode, $userId) {
+        $saveFn = function () use ($pdo, $existingEvent, $slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $cardTheme, $revealMode, $musicEnabled, $triviaQuestions, $userId) {
             if ($existingEvent) {
                 $update = $pdo->prepare("UPDATE events 
-                    SET slug = ?, baby_name = ?, sub_baby_name = ?, revealed_gender = ?, target_date = ?, admin_pin = ?, suspense_messages = ?, custom_card_image = ?, card_theme = ?, reveal_mode = ? 
+                    SET slug = ?, baby_name = ?, sub_baby_name = ?, revealed_gender = ?, target_date = ?, admin_pin = ?, suspense_messages = ?, custom_card_image = ?, card_theme = ?, reveal_mode = ?, music_enabled = ?, trivia_questions = ? 
                     WHERE user_id = ?");
-                $update->execute([$slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $cardTheme, $revealMode, $userId]);
+                $update->execute([$slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $cardTheme, $revealMode, $musicEnabled, $triviaQuestions, $userId]);
 
                 return [
                     'success' => true,
@@ -213,9 +250,9 @@ switch ($method) {
                 ];
             }
 
-            $insert = $pdo->prepare("INSERT INTO events (user_id, slug, baby_name, sub_baby_name, revealed_gender, target_date, admin_pin, suspense_messages, custom_card_image, card_theme, reveal_mode) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            $insert->execute([$userId, $slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $cardTheme, $revealMode]);
+            $insert = $pdo->prepare("INSERT INTO events (user_id, slug, baby_name, sub_baby_name, revealed_gender, target_date, admin_pin, suspense_messages, custom_card_image, card_theme, reveal_mode, music_enabled, trivia_questions) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $insert->execute([$userId, $slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $cardTheme, $revealMode, $musicEnabled, $triviaQuestions]);
 
             return [
                 'success' => true,

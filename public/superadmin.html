@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة إدارة المنصة | صانع الاحتفاليات</title>
+    <link rel="icon" href="favicon.ico" type="image/x-icon">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --purple: #7c3aed;
+            --purple-dark: #5b21b6;
+            --pink: #ec4899;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: 40px;
+        }
+
+        .navbar {
+            background: linear-gradient(135deg, #1e1b4b, #4c1d95);
+            color: white;
+            padding: 16px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 4px 16px rgba(30, 27, 75, 0.2);
+        }
+
+        .brand {
+            font-size: 1.25rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .nav-btn {
+            padding: 8px 16px;
+            border-radius: 10px;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 0.9rem;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        .nav-btn-light {
+            background: rgba(255, 255, 255, 0.16);
+            color: white;
+        }
+
+        .nav-btn-light:hover {
+            background: rgba(255, 255, 255, 0.28);
+        }
+
+        .nav-btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .container {
+            max-width: 1250px;
+            margin: 28px auto;
+            padding: 0 20px;
+        }
+
+        .alert {
+            padding: 14px 18px;
+            border-radius: 12px;
+            margin-bottom: 18px;
+            font-weight: 700;
+            display: none;
+        }
+
+        .alert-success {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        .kpi-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        }
+
+        .kpi-label {
+            color: var(--muted);
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .kpi-value {
+            font-size: 1.75rem;
+            font-weight: 900;
+            color: var(--purple);
+        }
+
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 22px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+        }
+
+        .toolbar-inputs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            flex: 1;
+        }
+
+        .toolbar input,
+        .toolbar select {
+            padding: 10px 14px;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 0.92rem;
+            background: white;
+        }
+
+        .toolbar input {
+            min-width: 240px;
+            flex: 1;
+            max-width: 360px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 900px;
+        }
+
+        th, td {
+            padding: 12px 10px;
+            text-align: right;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+            vertical-align: middle;
+        }
+
+        th {
+            background: #f1f5f9;
+            font-weight: 800;
+            color: #334155;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 800;
+        }
+
+        .badge-active {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .badge-trial {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .badge-expired {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .actions-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .act-btn {
+            border: none;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .act-btn:hover {
+            opacity: 0.88;
+        }
+
+        .btn-30 { background: #dbeafe; color: #1d4ed8; }
+        .btn-365 { background: #ede9fe; color: #6d28d9; }
+        .btn-life { background: #d1fae5; color: #065f46; }
+        .btn-exp { background: #fee2e2; color: #b91c1c; }
+        .btn-view { background: #f3f4f6; color: #374151; }
+
+        .unauthorized-box {
+            max-width: 480px;
+            margin: 80px auto;
+            background: white;
+            border-radius: 20px;
+            padding: 36px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="brand">👑 لوحة المشرف العام — صانع الاحتفاليات</div>
+        <div class="nav-links">
+            <span id="adminEmailLabel" style="font-size: 0.9rem; opacity: 0.9;">...</span>
+            <a href="dashboard.html" class="nav-btn nav-btn-light">لوحة التحكم</a>
+            <button id="refreshBtn" class="nav-btn nav-btn-light">🔄 تحديث</button>
+            <button id="logoutBtn" class="nav-btn nav-btn-danger">خروج</button>
+        </div>
+    </nav>
+
+    <div class="container" id="mainContainer" style="display: none;">
+        <div id="successAlert" class="alert alert-success"></div>
+        <div id="errorAlert" class="alert alert-error"></div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">إجمالي الحسابات</div>
+                <div class="kpi-value" id="kpiTotalUsers">0</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">اشتراكات نشطة</div>
+                <div class="kpi-value" style="color: #16a34a;" id="kpiActiveUsers">0</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">فترة تجريبية</div>
+                <div class="kpi-value" style="color: #d97706;" id="kpiTrialUsers">0</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">منتهية الصلاحية</div>
+                <div class="kpi-value" style="color: #dc2626;" id="kpiExpiredUsers">0</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">الاحتفاليات المنشأة</div>
+                <div class="kpi-value" id="kpiTotalEvents">0</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">إجمالي التوقعات</div>
+                <div class="kpi-value" id="kpiTotalPredictions">0</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">إيرادات الدفع الإلكتروني</div>
+                <div class="kpi-value" style="color: #0284c7;" id="kpiRevenue">0</div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="toolbar">
+                <h2 style="font-size: 1.15rem; font-weight: 800;">📋 إدارة المشتركين والاحتفاليات</h2>
+                <div class="toolbar-inputs">
+                    <input type="text" id="searchInput" placeholder="ابحث بالبريد الإلكتروني أو الرابط (Slug) أو اسم المولود...">
+                    <select id="statusFilter">
+                        <option value="all">جميع الحالات</option>
+                        <option value="active">نشط فقط</option>
+                        <option value="trial">تجريبي فقط</option>
+                        <option value="expired">منتهي فقط</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>البريد الإلكتروني</th>
+                            <th>الحالة</th>
+                            <th>تاريخ الانتهاء</th>
+                            <th>الاحتفالية والرابط</th>
+                            <th>التوقعات</th>
+                            <th>إجراءات التفعيل والتحكم</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody">
+                        <tr><td colspan="7" style="text-align: center; padding: 30px;">جاري تحميل البيانات...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="unauthorizedBox" class="unauthorized-box" style="display: none;">
+        <div style="font-size: 3rem; margin-bottom: 12px;">🔒</div>
+        <h2 style="margin-bottom: 10px;">هذه الصفحة للمشرف العام فقط</h2>
+        <p style="color: var(--muted); margin-bottom: 20px;">حسابك الحالي لا يملك صلاحيات إدارة المنصة.</p>
+        <a href="dashboard.html" class="nav-btn" style="background: var(--purple); color: white;">العودة للوحة التحكم</a>
+    </div>
+
+    <script>
+        const API_BASE = 'api';
+        let allUsers = [];
+
+        function escapeHTML(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showAlert(type, msg) {
+            const ok = document.getElementById('successAlert');
+            const err = document.getElementById('errorAlert');
+            ok.style.display = 'none';
+            err.style.display = 'none';
+            const el = type === 'success' ? ok : err;
+            el.textContent = msg;
+            el.style.display = 'block';
+            setTimeout(() => { el.style.display = 'none'; }, 5000);
+        }
+
+        async function initSuperAdmin() {
+            try {
+                const res = await fetch(`${API_BASE}/auth.php?action=status`);
+                const data = await res.json();
+                if (!data.logged_in) {
+                    window.location.href = 'landing.html';
+                    return;
+                }
+                document.getElementById('adminEmailLabel').textContent = data.user.email || '';
+                if (!data.user.is_super_admin) {
+                    document.getElementById('unauthorizedBox').style.display = 'block';
+                    return;
+                }
+                document.getElementById('mainContainer').style.display = 'block';
+                await loadAdminData();
+            } catch (e) {
+                console.error(e);
+                window.location.href = 'landing.html';
+            }
+        }
+
+        async function loadAdminData() {
+            try {
+                const res = await fetch(`${API_BASE}/admin.php`);
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showAlert('error', data.error || 'تعذر تحميل بيانات الإدارة');
+                    return;
+                }
+
+                const s = data.stats || {};
+                document.getElementById('kpiTotalUsers').textContent = s.total_users ?? 0;
+                document.getElementById('kpiActiveUsers').textContent = s.active_users ?? 0;
+                document.getElementById('kpiTrialUsers').textContent = s.trial_users ?? 0;
+                document.getElementById('kpiExpiredUsers').textContent = s.expired_users ?? 0;
+                document.getElementById('kpiTotalEvents').textContent = s.total_events ?? 0;
+                document.getElementById('kpiTotalPredictions').textContent = s.total_predictions ?? 0;
+                document.getElementById('kpiRevenue').textContent = `${Number(s.total_revenue ?? 0).toFixed(2)} ر.س`;
+
+                allUsers = Array.isArray(data.users) ? data.users : [];
+                renderUsersTable();
+            } catch (e) {
+                console.error(e);
+                showAlert('error', 'فشل الاتصال بالخادم');
+            }
+        }
+
+        function computeEffectiveStatus(u) {
+            if (u.subscription_status === 'expired') return 'expired';
+            if (u.trial_ends_at && new Date(u.trial_ends_at.replace(' ', 'T')).getTime() <= Date.now()) {
+                return 'expired';
+            }
+            return u.subscription_status || 'trial';
+        }
+
+        function renderUsersTable() {
+            const tbody = document.getElementById('usersTableBody');
+            const q = document.getElementById('searchInput').value.trim().toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            const filtered = allUsers.filter(u => {
+                const eff = computeEffectiveStatus(u);
+                if (statusFilter !== 'all' && eff !== statusFilter) return false;
+                if (q) {
+                    const hay = `${u.email || ''} ${u.slug || ''} ${u.baby_name || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 28px; color: #64748b;">لا توجد نتائج مطابقة.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(u => {
+                const eff = computeEffectiveStatus(u);
+                const badgeClass = eff === 'active' ? 'badge-active' : (eff === 'trial' ? 'badge-trial' : 'badge-expired');
+                const badgeText = eff === 'active' ? 'نشط' : (eff === 'trial' ? 'تجريبي' : 'منتهي');
+                const endStr = u.trial_ends_at ? escapeHTML(String(u.trial_ends_at).slice(0, 16)) : '—';
+                const eventCell = u.slug
+                    ? `<strong>${escapeHTML(u.slug)}</strong><br><span style="font-size:0.8rem; color:#64748b;">${escapeHTML(u.baby_name || '')}</span>`
+                    : '<span style="color:#94a3b8;">لم ينشئ احتفالية</span>';
+                const viewLink = u.slug
+                    ? `<a href="celebration.html?event=${encodeURIComponent(u.slug)}" target="_blank" rel="noopener noreferrer" class="act-btn btn-view">👁️ معاينة</a>`
+                    : '';
+
+                return `
+                    <tr>
+                        <td>#${escapeHTML(u.id)}</td>
+                        <td style="font-weight: 700;">${escapeHTML(u.email)}</td>
+                        <td><span class="badge ${badgeClass}">${badgeText}</span></td>
+                        <td style="font-family: monospace; font-size: 0.82rem;">${endStr}</td>
+                        <td>${eventCell}</td>
+                        <td><strong>${escapeHTML(u.predictions_count ?? 0)}</strong></td>
+                        <td>
+                            <div class="actions-wrap">
+                                <button type="button" class="act-btn btn-30" onclick="handleSubscription(${Number(u.id)}, 'extend', 30)">+30 يوم</button>
+                                <button type="button" class="act-btn btn-365" onclick="handleSubscription(${Number(u.id)}, 'extend', 365)">+سنة</button>
+                                <button type="button" class="act-btn btn-life" onclick="handleSubscription(${Number(u.id)}, 'extend', 36500)">مدى الحياة</button>
+                                <button type="button" class="act-btn btn-exp" onclick="handleSubscription(${Number(u.id)}, 'expire', 0)">إيقاف</button>
+                                ${viewLink}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function handleSubscription(userId, action, days) {
+            const confirmMsg = action === 'expire'
+                ? 'هل تريد إيقاف اشتراك هذا المستخدم وتعيينه كمنتهي؟'
+                : `هل تريد تفعيل الاشتراك وتمديده (${days >= 3650 ? 'مدى الحياة' : days + ' يوماً'})؟`;
+            if (!confirm(confirmMsg)) return;
+
+            try {
+                const res = await fetch(`${API_BASE}/admin.php`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action, user_id: userId, days })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showAlert('success', data.message || 'تم التحديث بنجاح');
+                    await loadAdminData();
+                } else {
+                    showAlert('error', data.error || 'فشل التحديث');
+                }
+            } catch (e) {
+                console.error(e);
+                showAlert('error', 'فشل الاتصال بالخادم');
+            }
+        }
+        window.handleSubscription = handleSubscription;
+
+        document.getElementById('searchInput').addEventListener('input', renderUsersTable);
+        document.getElementById('statusFilter').addEventListener('change', renderUsersTable);
+        document.getElementById('refreshBtn').addEventListener('click', loadAdminData);
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch(`${API_BASE}/auth.php?action=logout`);
+            window.location.href = 'landing.html';
+        });
+
+        initSuperAdmin();
+    </script>
+</body>
+
+</html>

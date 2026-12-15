@@ -169,6 +169,9 @@ switch ($action) {
             $update->execute([$userId]);
         }
 
+        $adminEmail = strtolower(trim((string) envVal('ADMIN_EMAIL', 'watin@baby.com')));
+        $isSuperAdmin = ($adminEmail !== '' && strtolower(trim((string) $user['email'])) === $adminEmail);
+
         jsonResponse([
             'logged_in' => true,
             'user' => [
@@ -177,7 +180,8 @@ switch ($action) {
                 'subscription_status' => $status,
                 'trial_ends_at' => $user['trial_ends_at'],
                 'days_left' => $daysLeft,
-                'time_left_text' => $timeLeftText
+                'time_left_text' => $timeLeftText,
+                'is_super_admin' => $isSuperAdmin
             ]
         ]);
         break;

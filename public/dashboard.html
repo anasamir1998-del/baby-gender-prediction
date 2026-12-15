@@ -1051,6 +1051,7 @@
     <div class="navbar">
         <a href="landing.html" class="logo">🎉 صانع الاحتفاليات</a>
         <div class="nav-actions">
+            <a href="superadmin.html" id="superAdminLink" class="btn-pregnancy-tracker" style="display: none; background: linear-gradient(135deg, #f59e0b, #d97706);">👑 إدارة المنصة</a>
             <a href="https://pregnancy-tracker-peach.vercel.app/" target="_blank" rel="noopener noreferrer" class="btn-pregnancy-tracker">🤰 تتبع الحمل</a>
             <span id="userEmailSpan" style="font-weight: 700; font-size: 0.95rem; color: var(--text-muted);">...</span>
             <button class="btn-logout" id="logoutBtn">تسجيل خروج</button>
@@ -1077,6 +1078,7 @@
                     <p id="statusDesc" style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 15px;">...</p>
                 </div>
                 <button class="btn-upgrade" id="upgradeBtn" style="display: none;">💡 تفعيل الاحتفالية لمدة 5 أيام</button>
+                <button type="button" id="bankTransferBtn" style="display: none; margin-top: 8px; background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; padding: 10px 14px; border-radius: 10px; font-weight: 800; font-family: 'Tajawal', sans-serif; cursor: pointer; width: 100%; font-size: 0.9rem;">💬 تفعيل سريع عبر التحويل البنكي / واتساب</button>
             </div>
         </div>
 
@@ -1148,6 +1150,14 @@
                         <select id="revealModeSelect">
                             <option value="auto">✨ كشف تلقائي مباشر بعد العد التنازلي</option>
                             <option value="balloon">🎈 تفاعلي — بالضغط لفرقعة البالون</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="musicEnabledSelect">الموسيقى والمؤثرات الصوتية بالاحتفالية:</label>
+                        <select id="musicEnabledSelect">
+                            <option value="1">🔊 تشغيل الموسيقى والمؤثرات الصوتية</option>
+                            <option value="0">🔇 بدون موسيقى (احتفال صامت بدون عزف)</option>
                         </select>
                     </div>
 
@@ -1237,6 +1247,27 @@
                         </button>
                     </div>
 
+                    <!-- 🎯 مسابقة أسئلة تفاعلية أثناء العد التنازلي -->
+                    <div class="form-group" style="margin-top: 30px; border-top: 2px solid #f3f4f6; padding-top: 25px;">
+                        <label style="font-size: 1.1rem; font-weight: 800; color: #0284c7; display: flex; align-items: center; gap: 8px;">
+                            🎯 مسابقة الضيوف التفاعلية (أثناء العد التنازلي)
+                        </label>
+                        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 14px; line-height: 1.6;">
+                            أضف حتى 5 أسئلة مسلية عن الوالدين أو المولود لتسلية الضيوف أثناء انتظار لحظة الكشف!
+                        </p>
+
+                        <div id="triviaContainer" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px;"></div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                            <button type="button" class="action-btn" id="addTriviaBtn" style="background: #e0f2fe; color: #0369a1; border: none; padding: 10px 16px; border-radius: 10px; font-weight: 700; font-family: 'Tajawal', sans-serif; cursor: pointer; font-size: 0.88rem;">
+                                ➕ إضافة سؤال للمسابقة
+                            </button>
+                            <button type="button" class="action-btn" id="loadPresetTriviaBtn" style="background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; padding: 10px 16px; border-radius: 10px; font-weight: 700; font-family: 'Tajawal', sans-serif; cursor: pointer; font-size: 0.88rem;">
+                                ✨ تعبئة أسئلة مقترحة
+                            </button>
+                        </div>
+                    </div>
+
                     <button type="submit" class="btn-save" id="saveEventBtn" style="margin-top: 20px;">💾 حفظ ونشر الإعدادات</button>
                 </form>
             </div>
@@ -1314,6 +1345,7 @@
         let currentEvent = null;
         let currentUser = null;
         let teaserMessages = [];
+        let triviaQuestions = [];
         let customCardImageBase64 = "";
 
         // Check Login Status on Page Load
@@ -1330,6 +1362,10 @@
                 
                 currentUser = data.user;
                 document.getElementById('userEmailSpan').textContent = currentUser.email;
+                const superAdminLink = document.getElementById('superAdminLink');
+                if (superAdminLink) {
+                    superAdminLink.style.display = currentUser.is_super_admin ? 'inline-flex' : 'none';
+                }
 
                 // Handle Subscription Status display
                 updateSubscriptionDisplay();
@@ -1346,6 +1382,7 @@
             const badge = document.getElementById('statusBadge');
             const desc = document.getElementById('statusDesc');
             const upgradeBtn = document.getElementById('upgradeBtn');
+            const bankBtn = document.getElementById('bankTransferBtn');
 
             if (currentUser.subscription_status === 'active') {
                 const timeLeft = currentUser.time_left_text || `${currentUser.days_left} يوم`;
@@ -1353,18 +1390,21 @@
                 badge.className = 'status-badge active';
                 desc.textContent = 'احتفاليتك نشطة الآن بالباقة المميزة بدون قيود وبدون إعلانات!';
                 upgradeBtn.style.display = 'none';
+                if (bankBtn) bankBtn.style.display = 'none';
             } else if (currentUser.subscription_status === 'trial') {
                 const timeLeft = currentUser.time_left_text || `${currentUser.days_left} يوم`;
                 badge.textContent = `فترة تجريبية (متبقي ${timeLeft})`;
                 badge.className = 'status-badge';
                 desc.textContent = 'احتفاليتك نشطة حالياً. يرجى الترقية لتفعيلها لمدة 5 أيام قبل انقضاء المدة.';
                 upgradeBtn.style.display = 'block';
+                if (bankBtn) bankBtn.style.display = 'block';
 
             } else {
                 badge.textContent = 'منتهي الصلاحية 🔴';
                 badge.className = 'status-badge expired';
                 desc.textContent = 'انتهت الفترة التجريبية للاحتفالية. يرجى الدفع لإعادة تفعيلها للجمهور.';
                 upgradeBtn.style.display = 'block';
+                if (bankBtn) bankBtn.style.display = 'block';
             }
         }
 
@@ -1382,6 +1422,8 @@
                     document.getElementById('subBabyNameInput').value = currentEvent.sub_baby_name || '';
                     document.getElementById('genderSelect').value = currentEvent.revealed_gender || 'girl';
                     document.getElementById('revealModeSelect').value = currentEvent.reveal_mode || 'auto';
+                    const musicSel = document.getElementById('musicEnabledSelect');
+                    if (musicSel) musicSel.value = currentEvent.music_enabled === false ? '0' : '1';
                     setSelectedCardTheme(currentEvent.card_theme || 'auto');
                     document.getElementById('slugInput').value = currentEvent.slug || '';
                     
@@ -1412,6 +1454,19 @@
                         ];
                     }
                     renderTeasers();
+
+                    triviaQuestions = [];
+                    if (currentEvent.trivia_questions) {
+                        try {
+                            const parsedTrivia = typeof currentEvent.trivia_questions === 'string'
+                                ? JSON.parse(currentEvent.trivia_questions)
+                                : currentEvent.trivia_questions;
+                            if (Array.isArray(parsedTrivia)) triviaQuestions = parsedTrivia;
+                        } catch (e) {
+                            console.error("Failed to parse trivia_questions:", e);
+                        }
+                    }
+                    renderTrivia();
 
                     customCardImageBase64 = currentEvent.custom_card_image || '';
                     const previewContainer = document.getElementById('customCardPreviewContainer');
@@ -1476,19 +1531,22 @@
             saveBtn.disabled = true;
             saveBtn.textContent = 'جاري الحفظ والتحميل...';
 
-            // Sync teaser messages array from HTML inputs before saving
+            // Sync teaser messages & trivia arrays from HTML inputs before saving
             syncTeasersArray();
+            syncTriviaArray();
 
             const payload = {
                 baby_name: document.getElementById('babyNameInput').value.trim(),
                 sub_baby_name: document.getElementById('subBabyNameInput').value.trim(),
                 revealed_gender: document.getElementById('genderSelect').value,
                 reveal_mode: document.getElementById('revealModeSelect').value,
+                music_enabled: document.getElementById('musicEnabledSelect').value === '1',
                 card_theme: document.getElementById('cardThemeSelect').value,
                 target_date: document.getElementById('targetDateInput').value.replace('T', ' ') + ':00',
                 slug: document.getElementById('slugInput').value.trim(),
                 admin_pin: (currentEvent && currentEvent.admin_pin) ? currentEvent.admin_pin : '2030',
                 suspense_messages: teaserMessages,
+                trivia_questions: triviaQuestions,
                 custom_card_image: customCardImageBase64
             };
 
@@ -2112,9 +2170,147 @@
             link.click();
         });
 
+        // ============ COUNTDOWN TRIVIA EDITOR ============
+        function renderTrivia() {
+            const container = document.getElementById('triviaContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (!Array.isArray(triviaQuestions) || triviaQuestions.length === 0) {
+                container.innerHTML = '<div style="font-size:0.85rem; color:var(--text-muted); background:#f8fafc; padding:12px; border-radius:10px; border:1px dashed #cbd5e1;">لم تضف أي أسئلة للمسابقة بعد. يمكنك الضغط على "تعبئة أسئلة مقترحة" أو إضافة سؤالك الخاص.</div>';
+                return;
+            }
+
+            triviaQuestions.forEach((q, idx) => {
+                const opts = Array.isArray(q.options) ? q.options : ['', '', ''];
+                const card = document.createElement('div');
+                card.className = 'trivia-item';
+                card.style.cssText = 'background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:8px;';
+                card.innerHTML = `
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <strong style="color:#0369a1; font-size:0.9rem;">سؤال ${idx + 1}</strong>
+                        <button type="button" onclick="deleteTrivia(${idx})" style="background:#fee2e2; color:#dc2626; border:none; padding:4px 10px; border-radius:6px; font-weight:700; cursor:pointer; font-size:0.8rem;">حذف ✕</button>
+                    </div>
+                    <input type="text" class="trivia-q-input" placeholder="نص السؤال (مثال: من اختار اسم المولود؟)" value="${escapeHTML(q.question || '')}" style="padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit;">
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:8px;">
+                        <input type="text" class="trivia-opt-input" placeholder="الخيار 1 *" value="${escapeHTML(opts[0] || '')}" style="padding:8px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit;">
+                        <input type="text" class="trivia-opt-input" placeholder="الخيار 2 *" value="${escapeHTML(opts[1] || '')}" style="padding:8px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit;">
+                        <input type="text" class="trivia-opt-input" placeholder="الخيار 3 (اختياري)" value="${escapeHTML(opts[2] || '')}" style="padding:8px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit;">
+                        <input type="text" class="trivia-opt-input" placeholder="الخيار 4 (اختياري)" value="${escapeHTML(opts[3] || '')}" style="padding:8px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit;">
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; font-size:0.85rem;">
+                        <label style="margin:0; font-weight:700;">الإجابة الصحيحة:</label>
+                        <select class="trivia-correct-select" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit;">
+                            <option value="0" ${Number(q.correct) === 0 ? 'selected' : ''}>الخيار 1</option>
+                            <option value="1" ${Number(q.correct) === 1 ? 'selected' : ''}>الخيار 2</option>
+                            <option value="2" ${Number(q.correct) === 2 ? 'selected' : ''}>الخيار 3</option>
+                            <option value="3" ${Number(q.correct) === 3 ? 'selected' : ''}>الخيار 4</option>
+                        </select>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function syncTriviaArray() {
+            const container = document.getElementById('triviaContainer');
+            if (!container) return;
+            const rows = container.querySelectorAll('.trivia-item');
+            const list = [];
+            rows.forEach(row => {
+                const qText = row.querySelector('.trivia-q-input').value.trim();
+                const opts = Array.from(row.querySelectorAll('.trivia-opt-input'))
+                    .map(inp => inp.value.trim())
+                    .filter(Boolean);
+                const correctRaw = parseInt(row.querySelector('.trivia-correct-select').value, 10) || 0;
+                if (qText && opts.length >= 2) {
+                    list.push({
+                        question: qText,
+                        options: opts,
+                        correct: Math.max(0, Math.min(opts.length - 1, correctRaw))
+                    });
+                }
+            });
+            triviaQuestions = list.slice(0, 5);
+        }
+
+        function addTrivia() {
+            syncTriviaArray();
+            if (triviaQuestions.length >= 5) {
+                alert('الحد الأقصى هو 5 أسئلة للمسابقة.');
+                return;
+            }
+            triviaQuestions.push({ question: '', options: ['', '', ''], correct: 0 });
+            renderTrivia();
+        }
+
+        function deleteTrivia(idx) {
+            syncTriviaArray();
+            triviaQuestions.splice(idx, 1);
+            renderTrivia();
+        }
+
+        window.deleteTrivia = deleteTrivia;
+
+        document.getElementById('addTriviaBtn')?.addEventListener('click', addTrivia);
+        document.getElementById('loadPresetTriviaBtn')?.addEventListener('click', () => {
+            triviaQuestions = [
+                { question: 'من أول من عرف بخبر الحمل السعيد؟ 🤫', options: ['الأم فقط', 'الأب مباشرة', 'الجدة الغالية'], correct: 1 },
+                { question: 'ما أكثر شيء اشتهته الأم خلال فترة الحمل؟ 🍓', options: ['الحلويات والشوكولاتة', 'الموالح والحوامض', 'الفواكه الطازجة'], correct: 1 },
+                { question: 'من تتوقعون أن يكون الأكثر سعادة عند الكشف؟ 🥰', options: ['الأم', 'الأب', 'الجد والجدة'], correct: 2 }
+            ];
+            renderTrivia();
+        });
+
+        // ============ BANK TRANSFER / WHATSAPP FAST ACTIVATION MODAL ============
+        const bankModal = document.getElementById('bankTransferModal');
+        const bankBtn = document.getElementById('bankTransferBtn');
+        const closeBankBtn = document.getElementById('closeBankModalBtn');
+        const waActivateLink = document.getElementById('whatsappActivateLink');
+
+        if (bankBtn && bankModal) {
+            bankBtn.addEventListener('click', () => {
+                const userEmail = (currentUser && currentUser.email) ? currentUser.email : '';
+                const userSlug = (currentEvent && currentEvent.slug) ? currentEvent.slug : 'غير محدد';
+                const msg = `مرحباً، أرغب في تفعيل باقة احتفالية الكشف السريع عبر التحويل البنكي.\nالبريد: ${userEmail}\nرابط الاحتفالية: ${userSlug}`;
+                if (waActivateLink) {
+                    waActivateLink.href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                }
+                bankModal.style.display = 'flex';
+            });
+        }
+        if (closeBankBtn && bankModal) {
+            closeBankBtn.addEventListener('click', () => {
+                bankModal.style.display = 'none';
+            });
+        }
+        if (bankModal) {
+            bankModal.addEventListener('click', (e) => {
+                if (e.target === bankModal) bankModal.style.display = 'none';
+            });
+        }
+
         // Init
         checkAuth().then(checkPaymentResults);
     </script>
+
+    <!-- Bank Transfer / WhatsApp Fast Activation Modal -->
+    <div id="bankTransferModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 9999; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px);">
+        <div style="background: white; max-width: 460px; width: 100%; border-radius: 22px; padding: 28px; box-shadow: 0 20px 50px rgba(0,0,0,0.25); text-align: right; position: relative;">
+            <button type="button" id="closeBankModalBtn" style="position: absolute; top: 14px; left: 14px; background: #f1f5f9; border: none; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-weight: 800; font-size: 1rem;">✕</button>
+            <h3 style="font-size: 1.25rem; font-weight: 900; color: #065f46; margin-bottom: 10px;">💬 تفعيل سريع عبر التحويل البنكي</h3>
+            <p style="font-size: 0.92rem; color: #475569; line-height: 1.7; margin-bottom: 16px;">
+                يمكنك تفعيل باقتك المميزة فوراً عبر التحويل البنكي / STC Pay / إنستاباي. أرسل رسالة واتساب بالبريد الإلكتروني المسجل ليتم التفعيل خلال دقائق من لوحة الإدارة.
+            </p>
+            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 12px 14px; font-size: 0.86rem; color: #166534; margin-bottom: 18px; line-height: 1.7;">
+                ✅ تفعيل لمدة 5 أيام، سنة، أو مدى الحياة<br>
+                ✅ إزالة كاملة للقيود وتفعيل البطاقة والمشاركات
+            </div>
+            <a id="whatsappActivateLink" href="https://wa.me/" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" style="width: 100%; justify-content: center; padding: 12px 18px; font-size: 1rem;">
+                📲 إرسال طلب التفعيل عبر واتساب
+            </a>
+        </div>
+    </div>
 
 </body>
 </html>

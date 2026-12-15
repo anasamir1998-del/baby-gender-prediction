@@ -28,7 +28,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Reem+Kufi:wght@400;500;600;700;800;900&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="celebration.css?v=20.0">
+    <link rel="stylesheet" href="celebration.css?v=22.0">
 
 
 
@@ -49,6 +49,11 @@
     <div id="demoBanner" class="demo-banner" style="display:none;">
         <span>🎬 وضع المعاينة التجريبية المباشرة</span>
         <a href="landing.html" class="demo-back-link">اصنع احتفاليتك الآن 🚀</a>
+    </div>
+
+    <!-- Keepsake Mode Badge -->
+    <div id="keepsakeBadge" class="keepsake-badge" style="display:none;">
+        📖 وضع الذكرى التذكاري (أرشيف للمشاهدة فقط)
     </div>
 
     <!-- Live Viewers (Top-Left) -->
@@ -178,6 +183,17 @@
                 </div>
             </div>
 
+            <!-- Countdown Interactive Trivia -->
+            <div id="triviaBox" class="trivia-box" style="display:none;">
+                <div class="trivia-header">
+                    <span>🎯 مسابقة الضيوف السريعة</span>
+                    <span id="triviaScoreBadge" class="trivia-score">0 / 0</span>
+                </div>
+                <div id="triviaQuestionText" class="trivia-question"></div>
+                <div id="triviaOptions" class="trivia-options"></div>
+                <div id="triviaFeedback" class="trivia-feedback"></div>
+            </div>
+
             <!-- Idea 3: Live Reactions -->
             <div class="reactions-container">
                 <button class="react-btn" onclick="sendReaction('❤️')">❤️</button>
@@ -297,7 +313,7 @@
     </div>
 
     <!-- API Backend (PHP + MySQL) - handled in celebration.js -->
-    <script src="celebration.js?v=21.0"></script>
+    <script src="celebration.js?v=22.0"></script>
 
 
 

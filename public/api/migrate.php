@@ -62,6 +62,8 @@ try {
         custom_card_image LONGTEXT NULL,
         card_theme VARCHAR(30) DEFAULT 'auto',
         reveal_mode ENUM('auto', 'balloon') DEFAULT 'auto',
+        music_enabled TINYINT(1) DEFAULT 1,
+        trivia_questions TEXT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_slug (slug),
         INDEX idx_user_id (user_id)
@@ -142,6 +144,8 @@ try {
         ['events', 'custom_card_image', "ALTER TABLE events ADD COLUMN custom_card_image LONGTEXT NULL"],
         ['events', 'card_theme', "ALTER TABLE events ADD COLUMN card_theme VARCHAR(30) DEFAULT 'auto'"],
         ['events', 'reveal_mode', "ALTER TABLE events ADD COLUMN reveal_mode ENUM('auto', 'balloon') DEFAULT 'auto'"],
+        ['events', 'music_enabled', "ALTER TABLE events ADD COLUMN music_enabled TINYINT(1) DEFAULT 1"],
+        ['events', 'trivia_questions', "ALTER TABLE events ADD COLUMN trivia_questions TEXT NULL"],
         ['users', 'subscription_status', "ALTER TABLE users ADD COLUMN subscription_status ENUM('trial', 'active', 'expired') DEFAULT 'trial'"],
         ['users', 'trial_ends_at', "ALTER TABLE users ADD COLUMN trial_ends_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP"],
         ['predictions', 'event_id', "ALTER TABLE predictions ADD COLUMN event_id INT DEFAULT NULL AFTER id, ADD INDEX idx_event_id (event_id)"],

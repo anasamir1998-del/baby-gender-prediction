@@ -18,7 +18,7 @@ if ($slug === '') {
 $afterChat = max(0, intval($_GET['after_chat'] ?? 0));
 $afterReaction = max(0, intval($_GET['after_reaction'] ?? 0));
 
-$queryFull = "SELECT e.id, e.user_id, e.baby_name, e.sub_baby_name, e.revealed_gender, e.target_date, e.card_theme, e.reveal_mode, (e.custom_card_image IS NOT NULL AND e.custom_card_image != '') AS has_custom_card, u.subscription_status, u.trial_ends_at 
+$queryFull = "SELECT e.id, e.user_id, e.baby_name, e.sub_baby_name, e.revealed_gender, e.target_date, e.card_theme, e.reveal_mode, e.music_enabled, e.trivia_questions, (e.custom_card_image IS NOT NULL AND e.custom_card_image != '') AS has_custom_card, u.subscription_status, u.trial_ends_at 
     FROM events e 
     JOIN users u ON e.user_id = u.id 
     WHERE e.slug = ?";
@@ -46,22 +46,26 @@ if (!$event) {
     jsonResponse(['error' => 'الاحتفالية غير موجودة'], 404);
 }
 
+$eventId = intval($event['id']);
+$now = time();
+$targetTs = !empty($event['target_date']) ? strtotime($event['target_date']) : null;
+$isRevealed = ($targetTs !== null && $targetTs !== false && $now >= $targetTs);
+$keepsakeMode = false;
+
 if (isEventExpired($event)) {
     if ($event['subscription_status'] !== 'expired') {
         $update = $pdo->prepare("UPDATE users SET subscription_status = 'expired' WHERE id = ?");
         $update->execute([$event['user_id']]);
     }
-    jsonResponse([
-        'success' => false,
-        'status' => 'expired',
-        'message' => 'عذراً، انتهت صلاحية اشتراك هذه الاحتفالية.'
-    ]);
+    if (!$isRevealed) {
+        jsonResponse([
+            'success' => false,
+            'status' => 'expired',
+            'message' => 'عذراً، انتهت صلاحية اشتراك هذه الاحتفالية.'
+        ]);
+    }
+    $keepsakeMode = true;
 }
-
-$eventId = intval($event['id']);
-$now = time();
-$targetTs = !empty($event['target_date']) ? strtotime($event['target_date']) : null;
-$isRevealed = ($targetTs !== null && $targetTs !== false && $now >= $targetTs);
 
 // 1. Stats
 $stmtStats = $pdo->prepare("SELECT 
@@ -120,7 +124,9 @@ jsonResponse([
     'target_date' => $event['target_date'],
     'target_date_iso' => formatTargetDateIso($event['target_date']),
     'reveal_mode' => $event['reveal_mode'] ?? 'auto',
+    'music_enabled' => isset($event['music_enabled']) ? (bool) intval($event['music_enabled']) : true,
     'is_revealed' => $isRevealed,
+    'keepsake_mode' => $keepsakeMode,
     'reveal' => $revealPayload,
     'stats' => [
         'total' => intval($statsRow['total'] ?? 0),

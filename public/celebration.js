@@ -173,6 +173,139 @@ const tvModeBtn = document.getElementById('tvModeBtn');
 const tvQrCard = document.getElementById('tvQrCard');
 const tvQrCode = document.getElementById('tvQrCode');
 const demoBanner = document.getElementById('demoBanner');
+const keepsakeBadge = document.getElementById('keepsakeBadge');
+const triviaBox = document.getElementById('triviaBox');
+const triviaScoreBadge = document.getElementById('triviaScoreBadge');
+const triviaQuestionText = document.getElementById('triviaQuestionText');
+const triviaOptions = document.getElementById('triviaOptions');
+const triviaFeedback = document.getElementById('triviaFeedback');
+
+function isMusicEnabled() {
+    return !(eventData && eventData.music_enabled === false);
+}
+
+function applyMusicPreference() {
+    const enabled = isMusicEnabled();
+    const stBtn = document.getElementById('soundToggle');
+    if (!enabled) {
+        [heartbeatSnd, cheerSnd, suspenseMusic, popSnd, countdownSnd].forEach(s => {
+            if (s) {
+                try {
+                    s.pause();
+                    s.muted = true;
+                } catch (e) {}
+            }
+        });
+        if (stBtn) stBtn.style.display = 'none';
+        if (audioOverlay) audioOverlay.style.display = 'none';
+    }
+}
+
+function applyKeepsakeMode(isKeepsake) {
+    if (!isKeepsake) return;
+    document.body.classList.add('keepsake-mode');
+    if (keepsakeBadge) keepsakeBadge.style.display = 'inline-flex';
+}
+
+let triviaList = [];
+let triviaIdx = 0;
+let triviaScore = 0;
+let triviaAnsweredCurrent = false;
+
+function initTrivia() {
+    if (!triviaBox || !triviaQuestionText || !triviaOptions || !triviaFeedback || !triviaScoreBadge) return;
+    let raw = eventData ? eventData.trivia_questions : null;
+    if (typeof raw === 'string') {
+        try {
+            raw = JSON.parse(raw);
+        } catch (e) {
+            raw = null;
+        }
+    }
+    if (!Array.isArray(raw) || raw.length === 0) {
+        triviaBox.style.display = 'none';
+        return;
+    }
+
+    triviaList = raw.filter(q => q && q.question && Array.isArray(q.options) && q.options.length >= 2);
+    if (triviaList.length === 0) {
+        triviaBox.style.display = 'none';
+        return;
+    }
+
+    triviaIdx = 0;
+    triviaScore = 0;
+    triviaBox.style.display = 'block';
+    renderTriviaQuestion();
+}
+
+function renderTriviaQuestion() {
+    if (!triviaList.length) return;
+    triviaAnsweredCurrent = false;
+    triviaScoreBadge.textContent = `${triviaScore} / ${triviaList.length}`;
+    triviaFeedback.innerHTML = '';
+
+    if (triviaIdx >= triviaList.length) {
+        triviaQuestionText.textContent = `🎉 أحسنت! أنهيت المسابقة بنتيجة ${triviaScore} من ${triviaList.length}`;
+        triviaOptions.innerHTML = '';
+        const replayBtn = document.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'trivia-next-btn';
+        replayBtn.textContent = '🔄 أعد المسابقة';
+        replayBtn.onclick = () => {
+            triviaIdx = 0;
+            triviaScore = 0;
+            renderTriviaQuestion();
+        };
+        triviaFeedback.appendChild(replayBtn);
+        return;
+    }
+
+    const q = triviaList[triviaIdx];
+    triviaQuestionText.textContent = `(${triviaIdx + 1}/${triviaList.length}) ${q.question}`;
+    triviaOptions.innerHTML = '';
+
+    q.options.forEach((optText, optIdx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'trivia-opt-btn';
+        btn.textContent = optText;
+        btn.onclick = () => {
+            if (triviaAnsweredCurrent) return;
+            triviaAnsweredCurrent = true;
+            const correctIdx = Number(q.correct) || 0;
+            const allBtns = triviaOptions.querySelectorAll('.trivia-opt-btn');
+            allBtns.forEach((b, i) => {
+                b.disabled = true;
+                if (i === correctIdx) b.classList.add('correct');
+            });
+
+            const msgSpan = document.createElement('span');
+            if (optIdx === correctIdx) {
+                triviaScore++;
+                triviaScoreBadge.textContent = `${triviaScore} / ${triviaList.length}`;
+                msgSpan.textContent = '✅ إجابة صحيحة! بطل!';
+            } else {
+                btn.classList.add('wrong');
+                msgSpan.textContent = '😅 حظاً أوفر في السؤال التالي!';
+            }
+
+            const nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.className = 'trivia-next-btn';
+            nextBtn.textContent = triviaIdx + 1 < triviaList.length ? 'السؤال التالي ⬅' : 'عرض النتيجة 🏆';
+            nextBtn.onclick = () => {
+                triviaIdx++;
+                renderTriviaQuestion();
+            };
+
+            triviaFeedback.innerHTML = '';
+            triviaFeedback.appendChild(msgSpan);
+            triviaFeedback.appendChild(nextBtn);
+        };
+        triviaOptions.appendChild(btn);
+    });
+}
 
 // ============ LIVE CHAT DOM ============
 const liveChatWrapper = document.getElementById('liveChatWrapper');
@@ -188,6 +321,16 @@ const audioOverlay = document.getElementById('audioOverlay');
 const activateAudioBtn = document.getElementById('activateAudioBtn');
 
 async function unlockAudio() {
+    if (!isMusicEnabled()) {
+        isAudioUnlocked = true;
+        applyMusicPreference();
+        while (audioUnlockResolvers.length > 0) {
+            const resolve = audioUnlockResolvers.shift();
+            resolve();
+        }
+        return;
+    }
+
     if (isAudioUnlocked) {
         while (audioUnlockResolvers.length > 0) {
             const resolve = audioUnlockResolvers.shift();
@@ -389,6 +532,15 @@ async function pollAll() {
             eventData = { ...(eventData || {}), reveal_mode: data.reveal_mode };
         }
 
+        if (typeof data.music_enabled !== 'undefined') {
+            eventData = { ...(eventData || {}), music_enabled: data.music_enabled };
+            applyMusicPreference();
+        }
+
+        if (data.keepsake_mode) {
+            applyKeepsakeMode(true);
+        }
+
         if (Array.isArray(data.chat)) {
             data.chat.forEach(msg => {
                 const msgId = parseInt(msg.id) || 0;
@@ -551,9 +703,14 @@ enterBtn.addEventListener('click', () => {
     goToPage('countdown');
     startCountdown();
     startUnifiedPolling();
+    initTrivia();
 
-    if (suspenseMusic) suspenseMusic.volume = 0.2;
-    if (heartbeatSnd) heartbeatSnd.volume = 0.4;
+    if (isMusicEnabled()) {
+        if (suspenseMusic) suspenseMusic.volume = 0.2;
+        if (heartbeatSnd) heartbeatSnd.volume = 0.4;
+    } else {
+        applyMusicPreference();
+    }
 });
 
 // ============ LIVE REACTIONS ============
@@ -747,7 +904,8 @@ async function fetchRevealPayloadIfNeeded() {
 }
 
 async function startSuspense() {
-    if (!isAudioUnlocked) {
+    const audioOn = isMusicEnabled();
+    if (audioOn && !isAudioUnlocked) {
         audioOverlay.style.display = 'flex';
         await new Promise(resolve => {
             audioUnlockResolvers.push(resolve);
@@ -756,7 +914,7 @@ async function startSuspense() {
 
     goToPage('suspense');
 
-    if (suspenseMusic) {
+    if (audioOn && suspenseMusic) {
         try {
             suspenseMusic.loop = true;
             suspenseMusic.volume = 0.5;
@@ -787,7 +945,7 @@ async function startSuspense() {
     for (let i = 0; i < finalMessages.length; i++) {
         const msg = finalMessages[i];
         suspenseText.innerHTML = wrapEmojis(msg.text);
-        if (heartbeatSnd) {
+        if (audioOn && heartbeatSnd) {
             heartbeatSnd.currentTime = 0;
             heartbeatSnd.play().catch(() => {});
         }
@@ -806,7 +964,7 @@ async function startSuspense() {
                 try { suspenseMusic.pause(); } catch (e) {}
             }
             const n = msg.text.replace(/[^0-9]/g, '');
-            if ((n === "10" || (isDemoMode && n === "3")) && countdownSnd) {
+            if (audioOn && (n === "10" || (isDemoMode && n === "3")) && countdownSnd) {
                 countdownSnd.play().catch(() => {});
             }
             suspenseText.style.animation = 'popTextNumber 1s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
@@ -842,8 +1000,10 @@ function finalizeRevealPresentation() {
     if (balloonContainer) balloonContainer.style.display = 'none';
     if (revealContent) revealContent.style.display = 'block';
 
-    if (popSnd) popSnd.play().catch(() => {});
-    if (cheerSnd) cheerSnd.play().catch(() => {});
+    if (isMusicEnabled()) {
+        if (popSnd) popSnd.play().catch(() => {});
+        if (cheerSnd) cheerSnd.play().catch(() => {});
+    }
 
     revealName.innerHTML = '';
     const mainDiv = document.createElement('div');
@@ -998,7 +1158,7 @@ function renderWinnersBox(entries) {
                 drawnDisplay.textContent = `🎉 الفائز بالقرعة: ${winner.data.name || 'زائر'}! مبرووووك 🎁`;
                 drawnDisplay.style.display = 'block';
                 drawBtn.disabled = false;
-                if (cheerSnd) {
+                if (isMusicEnabled() && cheerSnd) {
                     cheerSnd.currentTime = 0;
                     cheerSnd.play().catch(() => {});
                 }
@@ -1237,6 +1397,12 @@ function initDemoMode() {
         revealed_gender: 'girl',
         card_theme: 'girl_garden',
         reveal_mode: 'balloon',
+        music_enabled: true,
+        trivia_questions: [
+            { question: 'من أول من عرف بخبر الحمل السعيد؟ 🤫', options: ['الأم فقط', 'الأب مباشرة', 'الجدة الغالية'], correct: 1 },
+            { question: 'ما أكثر شيء اشتهته الأم خلال فترة الحمل؟ 🍓', options: ['الحلويات والشوكولاتة', 'الموالح والحوامض', 'الفواكه الطازجة'], correct: 1 },
+            { question: 'من تتوقعون أن يكون الأكثر سعادة عند الكشف؟ 🥰', options: ['الأم', 'الأب', 'الجد والجدة'], correct: 2 }
+        ],
         is_revealed: false,
         has_custom_card: false
     };
@@ -1267,6 +1433,8 @@ async function loadEvent() {
         }
 
         eventData = data;
+        applyMusicPreference();
+
         if (typeof data.server_time_ms === 'number') {
             serverTimeOffset = data.server_time_ms - Date.now();
         }
@@ -1281,6 +1449,13 @@ async function loadEvent() {
             applyGenderStyles();
         }
 
+        if (data.keepsake_mode && data.is_revealed) {
+            applyKeepsakeMode(true);
+            pollAll();
+            startReveal();
+            return;
+        }
+
         startPresenceTracking();
 
         const existingPrediction = localStorage.getItem(STORAGE_KEYS.prediction);
@@ -1291,6 +1466,7 @@ async function loadEvent() {
             goToPage('countdown');
             startCountdown();
             startUnifiedPolling();
+            initTrivia();
         } else {
             goToPage('welcome');
         }
