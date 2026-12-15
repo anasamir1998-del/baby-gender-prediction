@@ -1448,8 +1448,8 @@ function initDemoMode() {
     if (demoBanner) demoBanner.style.display = 'inline-flex';
     document.title = '🎬 معاينة حية | احتفالية الكشف عن المولود';
     eventData = {
-        baby_name: 'إيلان',
-        sub_baby_name: 'عائلة السعيد',
+        baby_name: 'وتين',
+        sub_baby_name: 'سمير سليمان',
         revealed_gender: 'girl',
         card_theme: 'girl_garden',
         reveal_mode: 'balloon',
