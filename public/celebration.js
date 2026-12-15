@@ -5,10 +5,17 @@ let SUB_BABY_NAME = "";
 // ============ API CONFIG ============
 const API_BASE = 'api';
 
+function extractEventSlug() {
+    const fromQuery = urlParams.get('event');
+    if (fromQuery) return fromQuery;
+    const match = window.location.pathname.match(/\/e\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+    return match ? match[1] : null;
+}
+
 // ============ EVENT DYNAMICS ============
 const urlParams = new URLSearchParams(window.location.search);
 const isDemoMode = urlParams.get('demo') === '1';
-const eventSlug = isDemoMode ? 'demo' : urlParams.get('event');
+const eventSlug = isDemoMode ? 'demo' : extractEventSlug();
 const encodedSlug = eventSlug ? encodeURIComponent(eventSlug) : '';
 let eventData = null;
 let cachedCustomCardImage = null;
@@ -395,7 +402,8 @@ function getGuestVotingUrl() {
         parts.pop();
         return `${window.location.protocol}//${host}${parts.join('/')}/index.html?event=${encodedSlug}`;
     }
-    return `${window.location.protocol}//${host}/e/${encodedSlug}`;
+    const basePath = window.location.pathname.includes('/public/') ? '/public' : '';
+    return `${window.location.protocol}//${host}${basePath}/e/${encodedSlug}`;
 }
 
 if (tvModeBtn) {
@@ -1142,29 +1150,77 @@ function renderWinnersBox(entries) {
     drawBtn.onclick = () => {
         if (pillEls.length === 0) return;
         drawBtn.disabled = true;
-        drawnDisplay.style.display = 'none';
+        drawBtn.textContent = '🎲 جاري السحب...';
+        pillEls.forEach(p => {
+            p.pill.classList.remove('highlighted', 'winner-final', 'dimmed');
+        });
+
+        drawnDisplay.className = 'drawn-winner-banner rolling';
+        drawnDisplay.style.display = 'block';
+        drawnDisplay.textContent = '✨ جاري تدوير عجلة الحظ...';
 
         let ticks = 0;
-        const maxTicks = 18;
-        const interval = setInterval(() => {
+        let lastIdx = -1;
+        const maxTicks = 20;
+
+        function runTick() {
             pillEls.forEach(p => p.pill.classList.remove('highlighted'));
-            const randIdx = Math.floor(Math.random() * pillEls.length);
-            pillEls[randIdx].pill.classList.add('highlighted');
+
+            let randIdx = Math.floor(Math.random() * pillEls.length);
+            if (pillEls.length > 1 && randIdx === lastIdx) {
+                randIdx = (randIdx + 1) % pillEls.length;
+            }
+            lastIdx = randIdx;
+
+            const current = pillEls[randIdx];
+            current.pill.classList.add('highlighted');
+            drawnDisplay.textContent = `🎲 ${current.data.name || 'زائر'}...`;
             ticks++;
 
-            if (ticks >= maxTicks) {
-                clearInterval(interval);
-                const winner = pillEls[randIdx];
-                drawnDisplay.textContent = `🎉 الفائز بالقرعة: ${winner.data.name || 'زائر'}! مبرووووك 🎁`;
-                drawnDisplay.style.display = 'block';
-                drawBtn.disabled = false;
-                if (isMusicEnabled() && cheerSnd) {
-                    cheerSnd.currentTime = 0;
-                    cheerSnd.play().catch(() => {});
-                }
-                launchConfetti();
+            if (ticks < maxTicks) {
+                const delay = ticks < 8 ? 70 : (ticks < 14 ? 120 : (ticks < 18 ? 200 : 310));
+                setTimeout(runTick, delay);
+                return;
             }
-        }, 110);
+
+            pillEls.forEach((p, idx) => {
+                if (idx !== randIdx) p.pill.classList.add('dimmed');
+            });
+            current.pill.classList.add('winner-final');
+            if (typeof current.pill.scrollIntoView === 'function') {
+                current.pill.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+
+            drawnDisplay.className = 'drawn-winner-banner revealed';
+            drawnDisplay.innerHTML = '';
+
+            const labelDiv = document.createElement('div');
+            labelDiv.className = 'drawn-winner-label';
+            labelDiv.textContent = '👑 الفائز المحظوظ بالقرعة 🎁';
+
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'drawn-winner-name';
+            nameDiv.textContent = current.data.name || 'زائر';
+
+            const subDiv = document.createElement('div');
+            subDiv.className = 'drawn-winner-sub';
+            subDiv.textContent = 'مبرووووك! توقعك كان في محله 🎉';
+
+            drawnDisplay.appendChild(labelDiv);
+            drawnDisplay.appendChild(nameDiv);
+            drawnDisplay.appendChild(subDiv);
+
+            drawBtn.textContent = '🔄 سحب فائز آخر';
+            drawBtn.disabled = false;
+
+            if (isMusicEnabled() && cheerSnd) {
+                cheerSnd.currentTime = 0;
+                cheerSnd.play().catch(() => {});
+            }
+            launchConfetti();
+        }
+
+        runTick();
     };
 }
 

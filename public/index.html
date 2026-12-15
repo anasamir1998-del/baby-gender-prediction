@@ -6,9 +6,12 @@
         (function() {
             var path = window.location.pathname;
             var publicIdx = path.indexOf('/public/');
+            var eIdx = path.indexOf('/e/');
             var baseEl = document.createElement('base');
             if (publicIdx !== -1) {
                 baseEl.href = path.substring(0, publicIdx + 8);
+            } else if (eIdx !== -1) {
+                baseEl.href = path.substring(0, eIdx + 1);
             } else {
                 baseEl.href = './';
             }
@@ -614,8 +617,15 @@
         const liveBadge = document.getElementById('liveBadge');
         const liveCount = document.getElementById('liveCount');
 
+        function extractEventSlug() {
+            const fromQuery = urlParams.get('event');
+            if (fromQuery) return fromQuery;
+            const match = window.location.pathname.match(/\/e\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+            return match ? match[1] : null;
+        }
+
         const urlParams = new URLSearchParams(window.location.search);
-        const eventSlug = urlParams.get('event');
+        const eventSlug = extractEventSlug();
         const encodedSlug = eventSlug ? encodeURIComponent(eventSlug) : '';
         const VOTED_KEY = `babyGenderVoted_${eventSlug || 'default'}`;
 
@@ -637,6 +647,11 @@
                         alert('الاحتفالية غير موجودة!');
                         window.location.href = 'landing.html';
                     }
+                    return;
+                }
+
+                if (data.keepsake_mode && data.is_revealed) {
+                    window.location.href = `celebration.html?event=${encodedSlug}`;
                     return;
                 }
 

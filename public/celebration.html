@@ -6,9 +6,12 @@
         (function() {
             var path = window.location.pathname;
             var publicIdx = path.indexOf('/public/');
+            var eIdx = path.indexOf('/e/');
             var baseEl = document.createElement('base');
             if (publicIdx !== -1) {
                 baseEl.href = path.substring(0, publicIdx + 8);
+            } else if (eIdx !== -1) {
+                baseEl.href = path.substring(0, eIdx + 1);
             } else {
                 baseEl.href = './';
             }
@@ -28,7 +31,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Reem+Kufi:wght@400;500;600;700;800;900&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="celebration.css?v=22.0">
+    <link rel="stylesheet" href="celebration.css?v=23.0">
 
 
 
@@ -313,7 +316,7 @@
     </div>
 
     <!-- API Backend (PHP + MySQL) - handled in celebration.js -->
-    <script src="celebration.js?v=22.0"></script>
+    <script src="celebration.js?v=24.0"></script>
 
 
 

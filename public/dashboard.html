@@ -1507,7 +1507,9 @@
 
                     // Bind live reveal links
                     const revealUrl = `celebration.html?event=${encodedEventSlug}`;
-                    document.getElementById('liveRevealBtn').href = revealUrl;
+                    const liveRevealBtn = document.getElementById('liveRevealBtn');
+                    liveRevealBtn.href = revealUrl;
+                    liveRevealBtn.style.display = 'inline-block';
 
                     // Load Analytics & Tables
                     await loadAnalytics();

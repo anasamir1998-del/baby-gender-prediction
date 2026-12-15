@@ -6,6 +6,10 @@ RewriteEngine On
 # 1. Redirect root domain directly to the beautiful landing page
 RewriteRule ^$ public/landing.html [L,R=301]
 
-# 2. Redirect root favicon requests to prevent 404 errors
+# 2. Redirect root clean event links into /public/
+RewriteRule ^e/([a-zA-Z0-9_-]+)/celebration/?$ /public/e/$1/celebration [L,R=302]
+RewriteRule ^e/([a-zA-Z0-9_-]+)/?$ /public/e/$1 [L,R=302]
+
+# 3. Redirect root favicon requests to prevent 404 errors
 RewriteRule ^favicon\.ico$ public/favicon.ico [L]
 

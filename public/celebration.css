@@ -1883,15 +1883,18 @@ body {
 
 /* ============ WINNERS & RANDOM DRAW BOX ============ */
 .winners-box {
-    margin: 26px auto 0;
+    margin: 28px auto 0;
     max-width: 560px;
-    background: rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(18px);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 22px;
-    padding: 20px;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.04));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1.5px solid rgba(251, 191, 36, 0.28);
+    border-radius: 26px;
+    padding: 24px 20px;
     text-align: center;
-    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
+    box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.32),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .winners-header {
@@ -1899,7 +1902,7 @@ body {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    font-size: 1.15rem;
+    font-size: 1.18rem;
     font-weight: 800;
     color: #fde68a;
     margin-bottom: 14px;
@@ -1907,9 +1910,9 @@ body {
 
 .winners-count-badge {
     background: rgba(251, 191, 36, 0.22);
-    color: #fde68a;
-    border: 1px solid rgba(251, 191, 36, 0.4);
-    padding: 2px 10px;
+    color: #fef08a;
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    padding: 3px 12px;
     border-radius: 999px;
     font-size: 0.9rem;
     font-weight: 900;
@@ -1919,64 +1922,139 @@ body {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 8px;
-    margin-bottom: 16px;
-    max-height: 140px;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 12px 10px;
+    max-height: 210px;
     overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(251, 191, 36, 0.4) transparent;
+}
+
+.winners-list::-webkit-scrollbar {
+    width: 5px;
+}
+
+.winners-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.winners-list::-webkit-scrollbar-thumb {
+    background: rgba(251, 191, 36, 0.4);
+    border-radius: 999px;
 }
 
 .winner-pill {
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    color: #fff;
-    padding: 6px 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #f8fafc;
+    padding: 8px 16px;
     border-radius: 999px;
-    font-size: 0.9rem;
+    font-size: 0.92rem;
     font-weight: 700;
-    transition: all 0.2s ease;
+    transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, opacity 0.25s ease;
+}
+
+.winner-pill.dimmed {
+    opacity: 0.42;
+    transform: scale(0.96);
 }
 
 .winner-pill.highlighted {
-    background: linear-gradient(135deg, #f59e0b, #fbbf24);
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
     color: #1e1b4b;
-    transform: scale(1.1);
-    box-shadow: 0 0 18px rgba(251, 191, 36, 0.6);
+    border-color: #fef08a;
+    transform: scale(1.06);
+    opacity: 1;
+    box-shadow: 0 0 20px rgba(251, 191, 36, 0.55);
+}
+
+.winner-pill.winner-final {
+    box-shadow:
+        0 0 0 3px rgba(254, 240, 138, 0.55),
+        0 0 26px rgba(251, 191, 36, 0.75);
+    animation: winnerPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes winnerPulse {
+    0%, 100% { transform: scale(1.06); }
+    50% { transform: scale(1.1); }
 }
 
 .draw-winner-btn {
-    background: linear-gradient(135deg, #f59e0b, #d97706);
-    color: #fff;
+    background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #d97706 100%);
+    color: #1e1b4b;
     border: none;
-    padding: 12px 26px;
+    padding: 13px 30px;
     border-radius: 999px;
     font-family: 'Tajawal', sans-serif;
-    font-size: 1rem;
-    font-weight: 800;
+    font-size: 1.02rem;
+    font-weight: 900;
     cursor: pointer;
-    box-shadow: 0 8px 22px rgba(245, 158, 11, 0.35);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 10px 26px rgba(245, 158, 11, 0.4);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 
-.draw-winner-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 26px rgba(245, 158, 11, 0.5);
+.draw-winner-btn:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 14px 32px rgba(251, 191, 36, 0.55);
+    filter: brightness(1.06);
 }
 
 .draw-winner-btn:disabled {
-    opacity: 0.6;
+    opacity: 0.65;
     cursor: not-allowed;
 }
 
 .drawn-winner-banner {
-    margin-top: 14px;
-    padding: 12px 18px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(245, 158, 11, 0.16));
-    border: 1px solid rgba(251, 191, 36, 0.5);
+    margin-top: 16px;
+    padding: 16px 20px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     color: #fef3c7;
+    text-align: center;
+}
+
+.drawn-winner-banner.rolling {
+    background: rgba(251, 191, 36, 0.12);
+    border-color: rgba(251, 191, 36, 0.35);
     font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.drawn-winner-banner.revealed {
+    background: linear-gradient(145deg, rgba(251, 191, 36, 0.24), rgba(245, 158, 11, 0.12));
+    border: 1.5px solid rgba(254, 240, 138, 0.65);
+    box-shadow: 0 12px 32px rgba(245, 158, 11, 0.28);
+    animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.drawn-winner-label {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #fde68a;
+    margin-bottom: 4px;
+}
+
+.drawn-winner-name {
+    font-size: 1.65rem;
     font-weight: 900;
-    animation: popIn 0.4s ease;
+    color: #ffffff;
+    text-shadow: 0 0 18px rgba(251, 191, 36, 0.75);
+    line-height: 1.35;
+}
+
+.drawn-winner-sub {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #fef3c7;
+    margin-top: 4px;
 }
 
 /* ============ DEMO MODE BANNER ============ */
