@@ -8,12 +8,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
     
-    <!-- PDF Export Libraries -->
+    <!-- PDF Export & QRCode Libraries -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+    <link rel="icon" href="favicon.ico">
     
     <style>
         :root {
@@ -921,6 +922,126 @@
             color: #5a7a52;
             font-weight: 700;
         }
+
+        /* Share & QR Tools */
+        .share-tools-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+
+        .btn-whatsapp {
+            background: linear-gradient(135deg, #25d366, #128c7e);
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-weight: 800;
+            font-family: 'Tajawal', sans-serif;
+            font-size: 0.9rem;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(37, 211, 102, 0.25);
+        }
+
+        .btn-whatsapp:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.05);
+        }
+
+        .btn-qr-download {
+            background: #f3e8ff;
+            color: var(--purple-dark);
+            border: 1px solid var(--purple-light);
+            padding: 9px 15px;
+            border-radius: 10px;
+            font-weight: 800;
+            font-family: 'Tajawal', sans-serif;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-qr-download:hover {
+            background: #ede9fe;
+        }
+
+        .qr-share-box {
+            display: none;
+            align-items: center;
+            gap: 16px;
+            background: #faf8ff;
+            border: 1px solid #e9d5ff;
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 22px;
+        }
+
+        .qr-canvas-wrap {
+            background: white;
+            padding: 8px;
+            border-radius: 10px;
+            border: 1px solid #e5e7eb;
+            flex-shrink: 0;
+        }
+
+        /* Card Theme Picker */
+        .theme-picker-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .theme-card-opt {
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 8px;
+            text-align: center;
+            cursor: pointer;
+            background: #fafafa;
+            transition: all 0.2s ease;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .theme-card-opt:hover {
+            border-color: var(--purple-light);
+        }
+
+        .theme-card-opt.selected {
+            border-color: var(--purple);
+            background: #f5f3ff;
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15);
+        }
+
+        .theme-card-opt img {
+            width: 100%;
+            height: 76px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .theme-auto-thumb {
+            width: 100%;
+            height: 76px;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            background: linear-gradient(135deg, #ede9fe, #fce7f3);
+        }
     </style>
 </head>
 
@@ -987,6 +1108,19 @@
                     <button class="btn-copy" id="copyLinkBtn">نسخ الرابط</button>
                 </div>
 
+                <div class="share-tools-row" id="shareToolsRow" style="display: none;">
+                    <a href="#" id="whatsappShareBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">💬 مشاركة عبر واتساب</a>
+                    <button type="button" id="downloadQrBtn" class="btn-qr-download">📥 تحميل كود QR للطباعة</button>
+                </div>
+
+                <div class="qr-share-box" id="qrShareBox">
+                    <div id="eventQrCode" class="qr-canvas-wrap"></div>
+                    <div style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.6;">
+                        <strong style="color: var(--text-dark); display: block; margin-bottom: 4px;">📱 كود الدعوة السريع (QR)</strong>
+                        يمكنك تحميله ووضعه في بطاقات الدعوة أو عرضه على الشاشة ليصوّت الضيوف فوراً!
+                    </div>
+                </div>
+
                 <form id="eventForm">
                     <div class="form-group">
                         <label for="babyNameInput">اسم المولود (عند الكشف):</label>
@@ -1003,7 +1137,51 @@
                         <select id="genderSelect">
                             <option value="girl">👧 بنت</option>
                             <option value="boy">👦 ولد</option>
+                            <option value="twins_girls">👧👧 توأم بنات</option>
+                            <option value="twins_boys">👦👦 توأم أولاد</option>
+                            <option value="twins_mixed">👦👧 توأم ولد وبنت</option>
                         </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="revealModeSelect">أسلوب لحظة الكشف للزوار:</label>
+                        <select id="revealModeSelect">
+                            <option value="auto">✨ كشف تلقائي مباشر بعد العد التنازلي</option>
+                            <option value="balloon">🎈 تفاعلي — بالضغط لفرقعة البالون</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cardThemeSelect">تصميم بطاقة الذكرى الافتراضية:</label>
+                        <select id="cardThemeSelect" style="display: none;">
+                            <option value="auto">تلقائي حسب الجنس</option>
+                            <option value="girl_garden">حديقة الزهور (بنت)</option>
+                            <option value="girl_boho">بوهو وردي (بنت)</option>
+                            <option value="boy_balloon">المنطاد السماوي (ولد)</option>
+                            <option value="boy_royal">ملكي أزرق (ولد)</option>
+                        </select>
+                        <div class="theme-picker-grid" id="themePickerGrid">
+                            <div class="theme-card-opt selected" data-theme="auto">
+                                <div class="theme-auto-thumb">✨</div>
+                                <span>تلقائي</span>
+                            </div>
+                            <div class="theme-card-opt" data-theme="girl_garden">
+                                <img src="girl_garden.webp" alt="حديقة الزهور">
+                                <span>حديقة الزهور</span>
+                            </div>
+                            <div class="theme-card-opt" data-theme="girl_boho">
+                                <img src="girl_boho.webp" alt="بوهو وردي">
+                                <span>بوهو وردي</span>
+                            </div>
+                            <div class="theme-card-opt" data-theme="boy_balloon">
+                                <img src="boy_balloon.webp" alt="المنطاد السماوي">
+                                <span>المنطاد</span>
+                            </div>
+                            <div class="theme-card-opt" data-theme="boy_royal">
+                                <img src="boy_royal.webp" alt="ملكي أزرق">
+                                <span>ملكي أزرق</span>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -1203,6 +1381,8 @@
                     document.getElementById('babyNameInput').value = currentEvent.baby_name || '';
                     document.getElementById('subBabyNameInput').value = currentEvent.sub_baby_name || '';
                     document.getElementById('genderSelect').value = currentEvent.revealed_gender || 'girl';
+                    document.getElementById('revealModeSelect').value = currentEvent.reveal_mode || 'auto';
+                    setSelectedCardTheme(currentEvent.card_theme || 'auto');
                     document.getElementById('slugInput').value = currentEvent.slug || '';
                     
                     if (currentEvent.target_date) {
@@ -1244,19 +1424,34 @@
                         previewContainer.style.display = 'none';
                     }
 
-                    // Render event links
+                    // Render event links (clean /e/slug on production, query param on localhost)
                     const protocol = window.location.protocol;
                     const host = window.location.host;
+                    const isLocal = host.includes('localhost') || host.includes('127.0.0.1');
                     const pathParts = window.location.pathname.split('/');
                     pathParts.pop(); // Remove "dashboard.html"
                     const basePath = pathParts.join('/'); // e.g., "/public" or ""
-                    const cleanLink = `${protocol}//${host}${basePath}/index.html?event=${currentEvent.slug}`;
+                    const encodedEventSlug = encodeURIComponent(currentEvent.slug);
+                    const cleanLink = isLocal
+                        ? `${protocol}//${host}${basePath}/index.html?event=${encodedEventSlug}`
+                        : `${protocol}//${host}${basePath}/e/${encodedEventSlug}`;
                     const liveLinkSpan = document.getElementById('liveEventLink');
                     liveLinkSpan.textContent = cleanLink;
 
-                    
+                    // Share tools: WhatsApp & QR Code
+                    const shareToolsRow = document.getElementById('shareToolsRow');
+                    const qrShareBox = document.getElementById('qrShareBox');
+                    const whatsappBtn = document.getElementById('whatsappShareBtn');
+                    if (shareToolsRow && qrShareBox && whatsappBtn) {
+                        shareToolsRow.style.display = 'flex';
+                        qrShareBox.style.display = 'flex';
+                        const inviteMsg = `👶✨ شاركونا فرحتنا وتوقعوا جنس مولودنا القادم قبل لحظة الكشف!\nادخلوا وسجّلوا توقعكم الآن:\n${cleanLink}`;
+                        whatsappBtn.href = `https://wa.me/?text=${encodeURIComponent(inviteMsg)}`;
+                        renderEventQrCode(cleanLink);
+                    }
+
                     // Bind live reveal links
-                    const revealUrl = `celebration.html?event=${currentEvent.slug}`;
+                    const revealUrl = `celebration.html?event=${encodedEventSlug}`;
                     document.getElementById('liveRevealBtn').href = revealUrl;
 
                     // Load Analytics & Tables
@@ -1288,6 +1483,8 @@
                 baby_name: document.getElementById('babyNameInput').value.trim(),
                 sub_baby_name: document.getElementById('subBabyNameInput').value.trim(),
                 revealed_gender: document.getElementById('genderSelect').value,
+                reveal_mode: document.getElementById('revealModeSelect').value,
+                card_theme: document.getElementById('cardThemeSelect').value,
                 target_date: document.getElementById('targetDateInput').value.replace('T', ' ') + ':00',
                 slug: document.getElementById('slugInput').value.trim(),
                 admin_pin: (currentEvent && currentEvent.admin_pin) ? currentEvent.admin_pin : '2030',
@@ -1863,6 +2060,56 @@
             fileInput.value = '';
             previewImg.src = '';
             previewContainer.style.display = 'none';
+        });
+
+        // Theme Picker & QR Helpers
+        function setSelectedCardTheme(themeVal) {
+            const select = document.getElementById('cardThemeSelect');
+            if (select) select.value = themeVal || 'auto';
+            document.querySelectorAll('#themePickerGrid .theme-card-opt').forEach(opt => {
+                opt.classList.toggle('selected', opt.getAttribute('data-theme') === (themeVal || 'auto'));
+            });
+        }
+
+        document.querySelectorAll('#themePickerGrid .theme-card-opt').forEach(opt => {
+            opt.addEventListener('click', () => {
+                setSelectedCardTheme(opt.getAttribute('data-theme'));
+            });
+        });
+
+        function renderEventQrCode(url) {
+            const qrContainer = document.getElementById('eventQrCode');
+            if (!qrContainer || typeof QRCode === 'undefined') return;
+            qrContainer.innerHTML = '';
+            new QRCode(qrContainer, {
+                text: url,
+                width: 110,
+                height: 110,
+                colorDark: '#1e1b4b',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        document.getElementById('downloadQrBtn').addEventListener('click', function () {
+            const qrContainer = document.getElementById('eventQrCode');
+            if (!qrContainer) return;
+            const canvasEl = qrContainer.querySelector('canvas');
+            const imgEl = qrContainer.querySelector('img');
+            let dataUrl = '';
+            if (canvasEl) {
+                dataUrl = canvasEl.toDataURL('image/png');
+            } else if (imgEl && imgEl.src) {
+                dataUrl = imgEl.src;
+            }
+            if (!dataUrl) {
+                alert('كود QR غير جاهز بعد');
+                return;
+            }
+            const link = document.createElement('a');
+            link.download = `qr-${(currentEvent && currentEvent.slug) || 'event'}.png`;
+            link.href = dataUrl;
+            link.click();
         });
 
         // Init

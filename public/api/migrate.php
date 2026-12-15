@@ -55,11 +55,13 @@ try {
         slug VARCHAR(50) UNIQUE NOT NULL,
         baby_name VARCHAR(100) DEFAULT 'لم يُحدد',
         sub_baby_name VARCHAR(100) DEFAULT '',
-        revealed_gender ENUM('boy', 'girl') DEFAULT 'girl',
+        revealed_gender ENUM('boy', 'girl', 'twins_boys', 'twins_girls', 'twins_mixed') DEFAULT 'girl',
         target_date DATETIME NULL,
         admin_pin VARCHAR(20) DEFAULT '2030',
         suspense_messages TEXT NULL,
         custom_card_image LONGTEXT NULL,
+        card_theme VARCHAR(30) DEFAULT 'auto',
+        reveal_mode ENUM('auto', 'balloon') DEFAULT 'auto',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_slug (slug),
         INDEX idx_user_id (user_id)
@@ -122,12 +124,24 @@ try {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+    $pdo->exec("CREATE TABLE IF NOT EXISTS password_resets (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        code_hash VARCHAR(255) NOT NULL,
+        expires_at DATETIME NOT NULL,
+        used TINYINT(1) DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_user_expires (user_id, expires_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
     // Self-healing schema updates for older installations
     $alterChecks = [
         ['events', 'target_date', "ALTER TABLE events ADD COLUMN target_date DATETIME NULL AFTER revealed_gender"],
         ['events', 'admin_pin', "ALTER TABLE events ADD COLUMN admin_pin VARCHAR(20) DEFAULT '2030' AFTER target_date"],
         ['events', 'suspense_messages', "ALTER TABLE events ADD COLUMN suspense_messages TEXT NULL AFTER admin_pin"],
         ['events', 'custom_card_image', "ALTER TABLE events ADD COLUMN custom_card_image LONGTEXT NULL"],
+        ['events', 'card_theme', "ALTER TABLE events ADD COLUMN card_theme VARCHAR(30) DEFAULT 'auto'"],
+        ['events', 'reveal_mode', "ALTER TABLE events ADD COLUMN reveal_mode ENUM('auto', 'balloon') DEFAULT 'auto'"],
         ['users', 'subscription_status', "ALTER TABLE users ADD COLUMN subscription_status ENUM('trial', 'active', 'expired') DEFAULT 'trial'"],
         ['users', 'trial_ends_at', "ALTER TABLE users ADD COLUMN trial_ends_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP"],
         ['predictions', 'event_id', "ALTER TABLE predictions ADD COLUMN event_id INT DEFAULT NULL AFTER id, ADD INDEX idx_event_id (event_id)"],
@@ -147,6 +161,7 @@ try {
     // Ensure trial_ends_at and target_date use DATETIME so dates beyond 2038 work in MySQL 8+
     $pdo->exec("ALTER TABLE users MODIFY COLUMN trial_ends_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP");
     $pdo->exec("ALTER TABLE events MODIFY COLUMN target_date DATETIME NULL");
+    $pdo->exec("ALTER TABLE events MODIFY COLUMN revealed_gender ENUM('boy', 'girl', 'twins_boys', 'twins_girls', 'twins_mixed') DEFAULT 'girl'");
 
     // Optional admin seeding only when configured in env.php
     $adminSeeded = false;
@@ -172,7 +187,7 @@ try {
         'success' => true,
         'message' => 'تم إنشاء وتحديث جداول قاعدة البيانات بنجاح',
         'admin_seeded' => $adminSeeded,
-        'tables' => ['users', 'events', 'settings', 'predictions', 'live_chat', 'reactions', 'presence', 'payments']
+        'tables' => ['users', 'events', 'settings', 'predictions', 'live_chat', 'reactions', 'presence', 'payments', 'password_resets']
     ]);
 } catch (PDOException $e) {
     error_log('Migration error: ' . $e->getMessage());

@@ -11,6 +11,25 @@ require_once 'config.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
+$ALLOWED_GENDERS = ['boy', 'girl', 'twins_boys', 'twins_girls', 'twins_mixed'];
+$ALLOWED_THEMES = ['auto', 'girl_garden', 'girl_boho', 'boy_balloon', 'boy_royal'];
+$ALLOWED_MODES = ['auto', 'balloon'];
+
+function ensureEventFeatureColumns(PDO $pdo) {
+    $checks = [
+        ['card_theme', "ALTER TABLE events ADD COLUMN card_theme VARCHAR(30) DEFAULT 'auto'"],
+        ['reveal_mode', "ALTER TABLE events ADD COLUMN reveal_mode ENUM('auto', 'balloon') DEFAULT 'auto'"],
+    ];
+    foreach ($checks as [$col, $sql]) {
+        $stmt = $pdo->prepare("SHOW COLUMNS FROM events LIKE ?");
+        $stmt->execute([$col]);
+        if ($stmt->rowCount() === 0) {
+            $pdo->exec($sql);
+        }
+    }
+    $pdo->exec("ALTER TABLE events MODIFY COLUMN revealed_gender ENUM('boy', 'girl', 'twins_boys', 'twins_girls', 'twins_mixed') DEFAULT 'girl'");
+}
+
 // ============ PUBLIC VISITOR FLOW ============
 if ($method === 'GET' && isset($_GET['slug'])) {
     $slug = sanitize($_GET['slug']);
@@ -19,12 +38,25 @@ if ($method === 'GET' && isset($_GET['slug'])) {
         jsonResponse(['error' => 'الرابط المخصص مطلوب'], 400);
     }
 
-    $stmt = $pdo->prepare("SELECT e.id, e.user_id, e.slug, e.baby_name, e.sub_baby_name, e.revealed_gender, e.target_date, e.suspense_messages, (e.custom_card_image IS NOT NULL AND e.custom_card_image != '') AS has_custom_card, u.subscription_status, u.trial_ends_at 
+    $queryPublic = "SELECT e.id, e.user_id, e.slug, e.baby_name, e.sub_baby_name, e.revealed_gender, e.target_date, e.suspense_messages, e.card_theme, e.reveal_mode, (e.custom_card_image IS NOT NULL AND e.custom_card_image != '') AS has_custom_card, u.subscription_status, u.trial_ends_at 
         FROM events e 
         JOIN users u ON e.user_id = u.id 
-        WHERE e.slug = ?");
-    $stmt->execute([$slug]);
-    $event = $stmt->fetch();
+        WHERE e.slug = ?";
+
+    try {
+        $stmt = $pdo->prepare($queryPublic);
+        $stmt->execute([$slug]);
+        $event = $stmt->fetch();
+    } catch (PDOException $e) {
+        if ($e->getCode() === '42S22') {
+            ensureEventFeatureColumns($pdo);
+            $stmt = $pdo->prepare($queryPublic);
+            $stmt->execute([$slug]);
+            $event = $stmt->fetch();
+        } else {
+            throw $e;
+        }
+    }
 
     if (!$event) {
         jsonResponse(['error' => 'الاحتفالية غير موجودة'], 404);
@@ -56,6 +88,7 @@ if ($method === 'GET' && isset($_GET['slug'])) {
         'is_revealed' => $isRevealed,
         'status' => $event['subscription_status'],
         'suspense_messages' => $event['suspense_messages'],
+        'reveal_mode' => $event['reveal_mode'] ?: 'auto',
         'has_custom_card' => (bool) $event['has_custom_card'],
     ];
 
@@ -63,6 +96,7 @@ if ($method === 'GET' && isset($_GET['slug'])) {
         $response['baby_name'] = $event['baby_name'];
         $response['sub_baby_name'] = $event['sub_baby_name'];
         $response['revealed_gender'] = $event['revealed_gender'];
+        $response['card_theme'] = $event['card_theme'] ?: 'auto';
 
         if (($_GET['include_card'] ?? '') === '1' && $event['has_custom_card']) {
             $cardStmt = $pdo->prepare("SELECT custom_card_image FROM events WHERE id = ?");
@@ -86,6 +120,8 @@ switch ($method) {
 
         if ($event) {
             $event['target_date_iso'] = formatTargetDateIso($event['target_date']);
+            if (empty($event['card_theme'])) $event['card_theme'] = 'auto';
+            if (empty($event['reveal_mode'])) $event['reveal_mode'] = 'auto';
             jsonResponse(['success' => true, 'event' => $event]);
         } else {
             jsonResponse(['success' => true, 'event' => null, 'message' => 'لا توجد احتفالية نشطة لهذا الحساب بعد']);
@@ -97,7 +133,12 @@ switch ($method) {
 
         $babyName = mb_substr(sanitize($data['baby_name'] ?? 'لم يُحدد'), 0, 100);
         $subBabyName = mb_substr(sanitize($data['sub_baby_name'] ?? ''), 0, 100);
-        $revealedGender = ($data['revealed_gender'] ?? 'girl') === 'boy' ? 'boy' : 'girl';
+        $rawGender = (string) ($data['revealed_gender'] ?? 'girl');
+        $revealedGender = in_array($rawGender, $ALLOWED_GENDERS, true) ? $rawGender : 'girl';
+        $rawTheme = (string) ($data['card_theme'] ?? 'auto');
+        $cardTheme = in_array($rawTheme, $ALLOWED_THEMES, true) ? $rawTheme : 'auto';
+        $rawMode = (string) ($data['reveal_mode'] ?? 'auto');
+        $revealMode = in_array($rawMode, $ALLOWED_MODES, true) ? $rawMode : 'auto';
         $targetDateRaw = trim((string) ($data['target_date'] ?? ''));
         $slug = strtolower(trim(sanitize($data['slug'] ?? '')));
         $adminPin = mb_substr(sanitize($data['admin_pin'] ?? '2030'), 0, 20);
@@ -158,30 +199,43 @@ switch ($method) {
         $stmt->execute([$userId]);
         $existingEvent = $stmt->fetch();
 
-        try {
+        $saveFn = function () use ($pdo, $existingEvent, $slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $cardTheme, $revealMode, $userId) {
             if ($existingEvent) {
                 $update = $pdo->prepare("UPDATE events 
-                    SET slug = ?, baby_name = ?, sub_baby_name = ?, revealed_gender = ?, target_date = ?, admin_pin = ?, suspense_messages = ?, custom_card_image = ? 
+                    SET slug = ?, baby_name = ?, sub_baby_name = ?, revealed_gender = ?, target_date = ?, admin_pin = ?, suspense_messages = ?, custom_card_image = ?, card_theme = ?, reveal_mode = ? 
                     WHERE user_id = ?");
-                $update->execute([$slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $userId]);
+                $update->execute([$slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $cardTheme, $revealMode, $userId]);
 
-                jsonResponse([
+                return [
                     'success' => true,
                     'message' => 'تم تحديث بيانات الاحتفالية بنجاح!',
                     'event_id' => intval($existingEvent['id'])
-                ]);
-            } else {
-                $insert = $pdo->prepare("INSERT INTO events (user_id, slug, baby_name, sub_baby_name, revealed_gender, target_date, admin_pin, suspense_messages, custom_card_image) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                $insert->execute([$userId, $slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage]);
-
-                jsonResponse([
-                    'success' => true,
-                    'message' => 'تم إنشاء الاحتفالية بنجاح! 🎉',
-                    'event_id' => intval($pdo->lastInsertId())
-                ]);
+                ];
             }
+
+            $insert = $pdo->prepare("INSERT INTO events (user_id, slug, baby_name, sub_baby_name, revealed_gender, target_date, admin_pin, suspense_messages, custom_card_image, card_theme, reveal_mode) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $insert->execute([$userId, $slug, $babyName, $subBabyName, $revealedGender, $targetDate, $adminPin, $suspenseMessages, $customCardImage, $cardTheme, $revealMode]);
+
+            return [
+                'success' => true,
+                'message' => 'تم إنشاء الاحتفالية بنجاح! 🎉',
+                'event_id' => intval($pdo->lastInsertId())
+            ];
+        };
+
+        try {
+            jsonResponse($saveFn());
         } catch (PDOException $e) {
+            if ($e->getCode() === '42S22' || $e->getCode() === '01000') {
+                try {
+                    ensureEventFeatureColumns($pdo);
+                    jsonResponse($saveFn());
+                } catch (PDOException $e2) {
+                    error_log('Event save retry error: ' . $e2->getMessage());
+                    jsonResponse(['error' => 'فشلت معالجة الطلب، يرجى المحاولة مرة أخرى'], 500);
+                }
+            }
             error_log('Event save error: ' . $e->getMessage());
             jsonResponse(['error' => 'فشلت معالجة الطلب، يرجى المحاولة مرة أخرى'], 500);
         }

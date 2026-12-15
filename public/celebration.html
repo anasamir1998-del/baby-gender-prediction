@@ -19,18 +19,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🎀 احتفالية الكشف عن المولود</title>
     <meta name="description" content="احتفالية الكشف عن جنس المولود - لحظة لا تُنسى">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="🎀 احتفالية الكشف عن جنس المولود">
+    <meta property="og:description" content="شاركنا توقعك والعد التنازلي والدردشة الحية قبل لحظة الكشف الكبرى!">
+    <meta property="og:image" content="og-preview.jpg">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link
         href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Reem+Kufi:wght@400;500;600;700;800;900&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="celebration.css?v=18.0">
+    <link rel="stylesheet" href="celebration.css?v=20.0">
 
 
 
 
-    <!-- html2canvas for Idea 5 (Shareable Card) -->
+    <!-- html2canvas & QRCode -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👶</text></svg>">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link rel="icon" href="favicon.ico">
 </head>
 
 
@@ -38,6 +44,12 @@
 
 
 <body>
+
+    <!-- Demo Mode Banner -->
+    <div id="demoBanner" class="demo-banner" style="display:none;">
+        <span>🎬 وضع المعاينة التجريبية المباشرة</span>
+        <a href="landing.html" class="demo-back-link">اصنع احتفاليتك الآن 🚀</a>
+    </div>
 
     <!-- Live Viewers (Top-Left) -->
     <div id="liveViewersBadge" class="live-viewers-badge" style="display:none;">
@@ -48,12 +60,21 @@
 
     <!-- Top Controls -->
     <div class="top-controls">
+        <button id="tvModeBtn" class="control-btn" title="وضع شاشة التلفزيون (TV)">
+            <span class="icon">📺</span>
+        </button>
         <button id="fullscreenBtn" class="control-btn" title="ملء الشاشة">
             <span class="icon">⛶</span>
         </button>
         <div id="soundToggle" class="sound-toggle-btn active" style="display:none;">
             <span class="icon">🔊</span>
         </div>
+    </div>
+
+    <!-- TV Mode QR Overlay -->
+    <div id="tvQrCard" class="tv-qr-card" style="display:none;">
+        <div id="tvQrCode" class="tv-qr-box"></div>
+        <div class="tv-qr-label">امسح الكود للتصويت والمشاركة 📱</div>
     </div>
 
     <!-- Particle Canvas -->
@@ -206,6 +227,17 @@
 
             <!-- Idea 5: Share Button -->
             <button class="share-btn" onclick="downloadCard()">📸 حفظ بطاقة الذكرى</button>
+
+            <!-- Winners & Random Draw -->
+            <div id="winnersBox" class="winners-box" style="display:none;">
+                <div class="winners-header">
+                    <span>🏆 أصحاب التوقع الصحيح</span>
+                    <span id="winnersCount" class="winners-count-badge">0</span>
+                </div>
+                <div id="winnersList" class="winners-list"></div>
+                <button id="drawWinnerBtn" class="draw-winner-btn" type="button">🎲 سحب فائز عشوائي بالقرعة!</button>
+                <div id="drawnWinnerDisplay" class="drawn-winner-banner" style="display:none;"></div>
+            </div>
         </div>
 
         <!-- Dedicated Souvenir Card (Hidden from view, used for capture) -->
@@ -265,7 +297,7 @@
     </div>
 
     <!-- API Backend (PHP + MySQL) - handled in celebration.js -->
-    <script src="celebration.js?v=19.0"></script>
+    <script src="celebration.js?v=21.0"></script>
 
 
 

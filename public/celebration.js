@@ -7,7 +7,8 @@ const API_BASE = 'api';
 
 // ============ EVENT DYNAMICS ============
 const urlParams = new URLSearchParams(window.location.search);
-const eventSlug = urlParams.get('event');
+const isDemoMode = urlParams.get('demo') === '1';
+const eventSlug = isDemoMode ? 'demo' : urlParams.get('event');
 const encodedSlug = eventSlug ? encodeURIComponent(eventSlug) : '';
 let eventData = null;
 let cachedCustomCardImage = null;
@@ -16,15 +17,15 @@ let lastChatId = 0;
 let lastReactionId = 0;
 let isPollingActive = false;
 
-if (!eventSlug) {
+if (!eventSlug && !isDemoMode) {
     window.location.href = 'landing.html';
 }
 
 const STORAGE_KEYS = {
-    presence: `presenceSessionId_${eventSlug}`,
-    prediction: `celebPrediction_${eventSlug}`,
-    visitor: `celebVisitor_${eventSlug}`,
-    chatSender: `chatSenderId_${eventSlug}`
+    presence: `presenceSessionId_${eventSlug || 'demo'}`,
+    prediction: `celebPrediction_${eventSlug || 'demo'}`,
+    visitor: `celebVisitor_${eventSlug || 'demo'}`,
+    chatSender: `chatSenderId_${eventSlug || 'demo'}`
 };
 
 function escapeHTML(str) {
@@ -43,7 +44,6 @@ function parseTargetDate(dateStr, isoStr) {
         if (!isNaN(isoDate.getTime())) return isoDate;
     }
     if (!dateStr) return new Date(Date.now() + 3600000);
-    // Safari-safe ISO conversion from "YYYY-MM-DD HH:MM:SS"
     const normalized = String(dateStr).trim().replace(' ', 'T');
     const parsed = new Date(normalized);
     if (!isNaN(parsed.getTime())) return parsed;
@@ -65,7 +65,7 @@ if (!mySessionId) {
 }
 
 function startPresenceTracking() {
-    if (!liveViewersBadge || !liveViewersCount || !encodedSlug) return;
+    if (!liveViewersBadge || !liveViewersCount || !encodedSlug || isDemoMode) return;
 
     async function sendHeartbeat() {
         try {
@@ -103,6 +103,12 @@ const DEFAULT_INTRO_MESSAGES = [
     { text: "جاهزيييين؟؟ <span class='emoji-fix'>😍</span>", delay: 3500 }
 ];
 
+const DEMO_INTRO_MESSAGES = [
+    { text: "⏳ خلص الوقت! (معاينة تجريبية)", delay: 1800 },
+    { text: "نبضات القلب تزيد... <span class='emoji-fix'>💓</span>", delay: 1800 },
+    { text: "جاهزيييين؟؟ <span class='emoji-fix'>😍</span>", delay: 1800 }
+];
+
 const COUNTDOWN_MESSAGES = [
     { text: "<span class='huge-countdown'>10</span>", delay: 1000 },
     { text: "<span class='huge-countdown'>9</span>", delay: 1000 },
@@ -114,6 +120,12 @@ const COUNTDOWN_MESSAGES = [
     { text: "<span class='huge-countdown'>3</span>", delay: 1000 },
     { text: "<span class='huge-countdown'>2</span>", delay: 1000 },
     { text: "<span class='huge-countdown'>1</span>", delay: 1000 }
+];
+
+const DEMO_COUNTDOWN_MESSAGES = [
+    { text: "<span class='huge-countdown'>3</span>", delay: 900 },
+    { text: "<span class='huge-countdown'>2</span>", delay: 900 },
+    { text: "<span class='huge-countdown'>1</span>", delay: 900 }
 ];
 
 // ============ DOM ============
@@ -154,7 +166,13 @@ const girlPercent = document.getElementById('girlPercent');
 const girlFill = document.getElementById('girlFill');
 
 const balloonContainer = document.getElementById('balloonContainer');
+const balloon = document.getElementById('balloon');
 const revealContent = document.getElementById('revealContent');
+
+const tvModeBtn = document.getElementById('tvModeBtn');
+const tvQrCard = document.getElementById('tvQrCard');
+const tvQrCode = document.getElementById('tvQrCode');
+const demoBanner = document.getElementById('demoBanner');
 
 // ============ LIVE CHAT DOM ============
 const liveChatWrapper = document.getElementById('liveChatWrapper');
@@ -218,9 +236,43 @@ if (activateAudioBtn) {
     activateAudioBtn.onclick = () => unlockAudio();
 }
 
-// ============ FULLSCREEN & SOUND TOGGLE ============
+// ============ FULLSCREEN, TV MODE & SOUND TOGGLE ============
 const fullscreenBtn = document.getElementById('fullscreenBtn');
 const soundToggle = document.getElementById('soundToggle');
+
+let isTvQrRendered = false;
+function getGuestVotingUrl() {
+    if (isDemoMode) {
+        return window.location.href;
+    }
+    const host = window.location.host;
+    const isLocal = host.includes('localhost') || host.includes('127.0.0.1');
+    if (isLocal) {
+        const parts = window.location.pathname.split('/');
+        parts.pop();
+        return `${window.location.protocol}//${host}${parts.join('/')}/index.html?event=${encodedSlug}`;
+    }
+    return `${window.location.protocol}//${host}/e/${encodedSlug}`;
+}
+
+if (tvModeBtn) {
+    tvModeBtn.addEventListener('click', () => {
+        const active = document.body.classList.toggle('tv-mode');
+        if (tvQrCard) tvQrCard.style.display = active ? 'block' : 'none';
+        if (active && !isTvQrRendered && tvQrCode && typeof QRCode !== 'undefined') {
+            tvQrCode.innerHTML = '';
+            new QRCode(tvQrCode, {
+                text: getGuestVotingUrl(),
+                width: 130,
+                height: 130,
+                colorDark: '#1e1b4b',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+            isTvQrRendered = true;
+        }
+    });
+}
 
 if (fullscreenBtn) {
     fullscreenBtn.onclick = () => {
@@ -308,7 +360,7 @@ function updateRevealNamesIfNeeded() {
 }
 
 async function pollAll() {
-    if (!encodedSlug) return;
+    if (!encodedSlug || isDemoMode) return;
     try {
         const res = await fetch(`${API_BASE}/poll.php?slug=${encodedSlug}&after_chat=${lastChatId}&after_reaction=${lastReactionId}`);
         const data = await res.json();
@@ -324,18 +376,19 @@ async function pollAll() {
             serverTimeOffset = data.server_time_ms - Date.now();
         }
 
-        // Update viewer badge
         if (liveViewersBadge && liveViewersCount && typeof data.viewers === 'number') {
             liveViewersCount.textContent = String(data.viewers);
             liveViewersBadge.style.display = 'inline-flex';
         }
 
-        // Update stats
         if (data.stats) {
             renderStats(data.stats);
         }
 
-        // Append chat messages
+        if (data.reveal_mode) {
+            eventData = { ...(eventData || {}), reveal_mode: data.reveal_mode };
+        }
+
         if (Array.isArray(data.chat)) {
             data.chat.forEach(msg => {
                 const msgId = parseInt(msg.id) || 0;
@@ -346,7 +399,6 @@ async function pollAll() {
             });
         }
 
-        // Spawn reactions
         if (Array.isArray(data.reactions)) {
             data.reactions.forEach(r => {
                 const rId = parseInt(r.id) || 0;
@@ -357,7 +409,6 @@ async function pollAll() {
             });
         }
 
-        // Check if target_date changed
         if (data.target_date !== currentTargetDateRaw) {
             currentTargetDateRaw = data.target_date;
             globalTargetDate = parseTargetDate(data.target_date, data.target_date_iso);
@@ -367,7 +418,6 @@ async function pollAll() {
             }
         }
 
-        // Apply reveal data once server confirms time has reached target_date
         if (data.is_revealed && data.reveal) {
             eventData = { ...(eventData || {}), ...data.reveal, is_revealed: true };
             MAIN_BABY_NAME = (data.reveal.baby_name || '').trim();
@@ -381,7 +431,7 @@ async function pollAll() {
 }
 
 function startUnifiedPolling() {
-    if (isPollingActive) return;
+    if (isPollingActive || isDemoMode) return;
     isPollingActive = true;
     pollAll();
     setInterval(pollAll, 3000);
@@ -467,33 +517,49 @@ enterBtn.addEventListener('click', () => {
     if (!selectedGender) return;
     const name = visitorName.value.trim() || 'زائر';
 
-    localStorage.setItem(STORAGE_KEYS.prediction, selectedGender);
-    localStorage.setItem(STORAGE_KEYS.visitor, name);
+    if (!isDemoMode) {
+        localStorage.setItem(STORAGE_KEYS.prediction, selectedGender);
+        localStorage.setItem(STORAGE_KEYS.visitor, name);
 
-    fetch(`${API_BASE}/predictions.php?slug=${encodedSlug}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            name: name,
-            gender: selectedGender,
-            date: new Date().toLocaleString('ar-EG')
-        })
-    }).catch(e => console.log('Save prediction error:', e));
+        fetch(`${API_BASE}/predictions.php?slug=${encodedSlug}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: name,
+                gender: selectedGender,
+                date: new Date().toLocaleString('ar-EG')
+            })
+        }).catch(e => console.log('Save prediction error:', e));
+    }
 
     yourPredLabel.textContent = selectedGender === 'boy' ? '👦 ولد' : '👧 بنت';
     yourPredLabel.className = 'pred-badge ' + selectedGender;
+
+    if (isDemoMode) {
+        globalTargetDate = new Date(Date.now() + 5000);
+        serverTimeOffset = 0;
+        renderStats({ total: 24, boys: 11, girls: 13 });
+        if (liveViewersBadge && liveViewersCount) {
+            liveViewersCount.textContent = '24';
+            liveViewersBadge.style.display = 'inline-flex';
+        }
+        setTimeout(() => spawnFloatingEmoji('❤️'), 700);
+        setTimeout(() => spawnFloatingEmoji('✨'), 1500);
+        setTimeout(() => spawnFloatingEmoji('🔥'), 2400);
+    }
 
     goToPage('countdown');
     startCountdown();
     startUnifiedPolling();
 
-    suspenseMusic.volume = 0.2;
-    heartbeatSnd.volume = 0.4;
+    if (suspenseMusic) suspenseMusic.volume = 0.2;
+    if (heartbeatSnd) heartbeatSnd.volume = 0.4;
 });
 
 // ============ LIVE REACTIONS ============
 function sendReaction(emoji) {
     spawnFloatingEmoji(emoji);
+    if (isDemoMode) return;
 
     fetch(`${API_BASE}/reactions.php?slug=${encodedSlug}`, {
         method: 'POST',
@@ -575,7 +641,13 @@ function initLiveChat() {
         const text = liveChatInput.value.trim();
         if (!text) return;
 
-        const myName = localStorage.getItem(STORAGE_KEYS.visitor) || 'زائر';
+        const myName = (isDemoMode ? visitorName.value.trim() : localStorage.getItem(STORAGE_KEYS.visitor)) || 'زائر';
+
+        if (isDemoMode) {
+            addMessageToUI({ name: myName, text: text, sender_id: mySenderId });
+            liveChatInput.value = '';
+            return;
+        }
 
         fetch(`${API_BASE}/chat.php?slug=${encodedSlug}`, {
             method: 'POST',
@@ -651,6 +723,7 @@ function wrapEmojis(text) {
 }
 
 async function fetchRevealPayloadIfNeeded() {
+    if (isDemoMode) return true;
     if (eventData && eventData.revealed_gender && MAIN_BABY_NAME) {
         return true;
     }
@@ -695,8 +768,8 @@ async function startSuspense() {
 
     document.body.style.animation = 'none';
 
-    let introMessages = DEFAULT_INTRO_MESSAGES;
-    if (eventData && eventData.suspense_messages) {
+    let introMessages = isDemoMode ? DEMO_INTRO_MESSAGES : DEFAULT_INTRO_MESSAGES;
+    if (!isDemoMode && eventData && eventData.suspense_messages) {
         try {
             const parsed = JSON.parse(eventData.suspense_messages);
             if (Array.isArray(parsed) && parsed.length > 0) {
@@ -709,7 +782,7 @@ async function startSuspense() {
             console.log("Failed to parse custom suspense messages:", e);
         }
     }
-    const finalMessages = [...introMessages, ...COUNTDOWN_MESSAGES];
+    const finalMessages = [...introMessages, ...(isDemoMode ? DEMO_COUNTDOWN_MESSAGES : COUNTDOWN_MESSAGES)];
 
     for (let i = 0; i < finalMessages.length; i++) {
         const msg = finalMessages[i];
@@ -733,7 +806,7 @@ async function startSuspense() {
                 try { suspenseMusic.pause(); } catch (e) {}
             }
             const n = msg.text.replace(/[^0-9]/g, '');
-            if (n === "10" && countdownSnd) {
+            if ((n === "10" || (isDemoMode && n === "3")) && countdownSnd) {
                 countdownSnd.play().catch(() => {});
             }
             suspenseText.style.animation = 'popTextNumber 1s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
@@ -765,16 +838,9 @@ shakeStyle.textContent = `
 document.head.appendChild(shakeStyle);
 
 // ============ GRAND REVEAL ============
-function startReveal() {
-    applyGenderStyles();
-    goToPage('reveal');
-
-    if (MAIN_BABY_NAME) {
-        document.title = `🎀 احتفالية الكشف | ${MAIN_BABY_NAME}`;
-    }
-
-    balloonContainer.style.display = 'none';
-    revealContent.style.display = 'block';
+function finalizeRevealPresentation() {
+    if (balloonContainer) balloonContainer.style.display = 'none';
+    if (revealContent) revealContent.style.display = 'block';
 
     if (popSnd) popSnd.play().catch(() => {});
     if (cheerSnd) cheerSnd.play().catch(() => {});
@@ -796,9 +862,40 @@ function startReveal() {
     showVisitorPredictions();
 }
 
+function startReveal() {
+    applyGenderStyles();
+    goToPage('reveal');
+
+    if (MAIN_BABY_NAME) {
+        document.title = `🎀 احتفالية الكشف | ${MAIN_BABY_NAME}`;
+    }
+
+    const revealMode = (eventData && eventData.reveal_mode) ? eventData.reveal_mode : 'auto';
+    if (revealMode === 'balloon' && balloonContainer && balloon) {
+        revealContent.style.display = 'none';
+        balloonContainer.style.display = 'flex';
+        balloon.classList.remove('popping');
+
+        const onBalloonClick = () => {
+            balloon.classList.add('popping');
+            if (popSnd) {
+                popSnd.currentTime = 0;
+                popSnd.play().catch(() => {});
+            }
+            setTimeout(() => {
+                finalizeRevealPresentation();
+            }, 340);
+        };
+        balloon.addEventListener('click', onBalloonClick, { once: true });
+        return;
+    }
+
+    finalizeRevealPresentation();
+}
+
 // ============ SHARE CARD ============
 async function downloadCard() {
-    if (eventData && eventData.has_custom_card) {
+    if (!isDemoMode && eventData && eventData.has_custom_card) {
         if (!cachedCustomCardImage) {
             try {
                 const res = await fetch(`${API_BASE}/events.php?slug=${encodedSlug}&include_card=1`);
@@ -845,47 +942,132 @@ async function downloadCard() {
     });
 }
 
-// ============ VISITOR PREDICTIONS ============
+// ============ VISITOR PREDICTIONS & WINNERS DRAW ============
+function doesPredictionMatchGender(predGender, actualGender) {
+    if (actualGender === 'twins_mixed') return true;
+    if (actualGender === 'boy' || actualGender === 'twins_boys') return predGender === 'boy';
+    if (actualGender === 'girl' || actualGender === 'twins_girls') return predGender === 'girl';
+    return predGender === actualGender;
+}
+
+function renderWinnersBox(entries) {
+    const winnersBox = document.getElementById('winnersBox');
+    const winnersCount = document.getElementById('winnersCount');
+    const winnersList = document.getElementById('winnersList');
+    const drawBtn = document.getElementById('drawWinnerBtn');
+    const drawnDisplay = document.getElementById('drawnWinnerDisplay');
+
+    if (!winnersBox || !winnersList || !winnersCount || !drawBtn || !drawnDisplay) return;
+    if (!eventData || !eventData.revealed_gender) return;
+
+    const winners = entries.filter(e => doesPredictionMatchGender(e.gender, eventData.revealed_gender));
+    winnersCount.textContent = String(winners.length);
+
+    if (winners.length === 0) {
+        winnersBox.style.display = 'none';
+        return;
+    }
+
+    winnersList.innerHTML = '';
+    const pillEls = winners.map(w => {
+        const pill = document.createElement('span');
+        pill.className = 'winner-pill';
+        pill.textContent = (w.gender === 'boy' ? '👦 ' : '👧 ') + (w.name || 'زائر');
+        winnersList.appendChild(pill);
+        return { pill, data: w };
+    });
+
+    winnersBox.style.display = 'block';
+
+    drawBtn.onclick = () => {
+        if (pillEls.length === 0) return;
+        drawBtn.disabled = true;
+        drawnDisplay.style.display = 'none';
+
+        let ticks = 0;
+        const maxTicks = 18;
+        const interval = setInterval(() => {
+            pillEls.forEach(p => p.pill.classList.remove('highlighted'));
+            const randIdx = Math.floor(Math.random() * pillEls.length);
+            pillEls[randIdx].pill.classList.add('highlighted');
+            ticks++;
+
+            if (ticks >= maxTicks) {
+                clearInterval(interval);
+                const winner = pillEls[randIdx];
+                drawnDisplay.textContent = `🎉 الفائز بالقرعة: ${winner.data.name || 'زائر'}! مبرووووك 🎁`;
+                drawnDisplay.style.display = 'block';
+                drawBtn.disabled = false;
+                if (cheerSnd) {
+                    cheerSnd.currentTime = 0;
+                    cheerSnd.play().catch(() => {});
+                }
+                launchConfetti();
+            }
+        }, 110);
+    };
+}
+
 async function showVisitorPredictions() {
+    const existingWall = revealPage.querySelector('.predictions-wall');
+    if (existingWall) existingWall.remove();
+
     const container = document.createElement('div');
     container.className = 'predictions-wall';
     revealPage.appendChild(container);
 
-    try {
-        const res = await fetch(`${API_BASE}/predictions.php?slug=${encodedSlug}`);
-        const entries = await res.json();
-        if (!Array.isArray(entries) || entries.length === 0) return;
-
-        entries.sort((a, b) => (parseInt(b.timestamp) || 0) - (parseInt(a.timestamp) || 0));
-
-        entries.forEach((pred, index) => {
-            setTimeout(() => {
-                const bubble = document.createElement('div');
-                const isBoy = pred.gender === 'boy';
-                bubble.className = `pred-bubble ${pred.gender === 'boy' ? 'boy' : 'girl'}`;
-
-                const scale = Math.random() * 0.3 + 0.85;
-                bubble.style.transform = `scale(${scale})`;
-
-                bubble.innerHTML = `
-                    <div class="bubble-icon">${isBoy ? '👦' : '👧'}</div>
-                    <div class="bubble-content">
-                        <span class="bubble-name">${escapeHTML(pred.name)}</span>
-                        <span class="bubble-text">توقع ${isBoy ? 'ولد' : 'بنت'}</span>
-                    </div>
-                `;
-
-                const x = Math.random() * 85 + 5;
-                bubble.style.left = `${x}%`;
-                bubble.style.animationDuration = `${Math.random() * 5 + 12}s`;
-                bubble.style.animationDelay = `${Math.random() * 2}s`;
-
-                container.appendChild(bubble);
-            }, index * 400);
-        });
-    } catch (e) {
-        console.log('Failed to load predictions:', e);
+    let entries = [];
+    if (isDemoMode) {
+        const userName = (visitorName && visitorName.value.trim()) || 'أنت';
+        entries = [
+            { name: userName, gender: selectedGender || 'girl', timestamp: Date.now() },
+            { name: 'خالة سارة', gender: 'girl', timestamp: Date.now() - 10000 },
+            { name: 'أم محمد', gender: 'girl', timestamp: Date.now() - 20000 },
+            { name: 'عمو خالد', gender: 'boy', timestamp: Date.now() - 30000 },
+            { name: 'نورة', gender: 'girl', timestamp: Date.now() - 40000 },
+            { name: 'أحمد', gender: 'boy', timestamp: Date.now() - 50000 }
+        ];
+    } else {
+        try {
+            const res = await fetch(`${API_BASE}/predictions.php?slug=${encodedSlug}`);
+            entries = await res.json();
+        } catch (e) {
+            console.log('Failed to load predictions:', e);
+            return;
+        }
     }
+
+    if (!Array.isArray(entries) || entries.length === 0) return;
+
+    entries.sort((a, b) => (parseInt(b.timestamp) || 0) - (parseInt(a.timestamp) || 0));
+
+    entries.forEach((pred, index) => {
+        setTimeout(() => {
+            const bubble = document.createElement('div');
+            const isBoy = pred.gender === 'boy';
+            bubble.className = `pred-bubble ${isBoy ? 'boy' : 'girl'}`;
+
+            const scale = Math.random() * 0.3 + 0.85;
+            bubble.style.transform = `scale(${scale})`;
+
+            bubble.innerHTML = `
+                <div class="bubble-icon">${isBoy ? '👦' : '👧'}</div>
+                <div class="bubble-content">
+                    <span class="bubble-name">${escapeHTML(pred.name)}</span>
+                    <span class="bubble-text">توقع ${isBoy ? 'ولد' : 'بنت'}</span>
+                </div>
+            `;
+
+            const x = Math.random() * 85 + 5;
+            bubble.style.left = `${x}%`;
+            bubble.style.animationDuration = `${Math.random() * 5 + 12}s`;
+            bubble.style.animationDelay = `${Math.random() * 2}s`;
+
+            container.appendChild(bubble);
+        }, index * 400);
+    });
+
+    renderWinnersBox(entries);
 }
 
 // ============ CONFETTI ============
@@ -896,7 +1078,13 @@ function launchConfetti() {
     confettiCanvas.height = window.innerHeight;
 
     const pieces = [];
-    const colors = ['#ff6b9d', '#ffa2c4', '#f9a8d4', '#c4b5fd', '#a855f7', '#f6d365', '#ff85a1', '#fbc2eb', '#fff'];
+    const gender = eventData ? eventData.revealed_gender : 'girl';
+    let colors = ['#ff6b9d', '#ffa2c4', '#f9a8d4', '#c4b5fd', '#a855f7', '#f6d365', '#ff85a1', '#fbc2eb', '#fff'];
+    if (gender === 'boy' || gender === 'twins_boys') {
+        colors = ['#38bdf8', '#60a5fa', '#93c5fd', '#fcd34d', '#fbbf24', '#ffffff', '#0284c7'];
+    } else if (gender === 'twins_mixed') {
+        colors = ['#38bdf8', '#f472b6', '#fcd34d', '#a855f7', '#ffffff', '#60a5fa', '#ff85a1'];
+    }
 
     function addBurst() {
         for (let i = 0; i < 80; i++) {
@@ -961,7 +1149,7 @@ function launchConfetti() {
 
 // ============ ADMIN PANEL (HOST ONLY) ============
 document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.shiftKey && e.key === 'A') {
+    if (!isDemoMode && e.ctrlKey && e.shiftKey && e.key === 'A') {
         e.preventDefault();
         openAdmin();
     }
@@ -970,7 +1158,7 @@ document.addEventListener('keydown', (e) => {
 let tapCount = 0;
 let tapTimer = null;
 document.addEventListener('click', (e) => {
-    if (e.clientX < 60 && e.clientY < 60) {
+    if (!isDemoMode && e.clientX < 60 && e.clientY < 60) {
         tapCount++;
         clearTimeout(tapTimer);
         tapTimer = setTimeout(() => { tapCount = 0; }, 800);
@@ -982,7 +1170,7 @@ document.addEventListener('click', (e) => {
 });
 
 async function openAdmin() {
-    if (!adminPanel) return;
+    if (!adminPanel || isDemoMode) return;
     adminPanel.style.display = 'flex';
     try {
         const res = await fetch(`${API_BASE}/settings.php?key=targetDate&slug=${encodedSlug}`);
@@ -1033,8 +1221,34 @@ if (closeAdminBtn) {
 
 // ============ INITIALIZE ============
 document.addEventListener('DOMContentLoaded', () => {
-    loadEvent();
+    if (isDemoMode) {
+        initDemoMode();
+    } else {
+        loadEvent();
+    }
 });
+
+function initDemoMode() {
+    if (demoBanner) demoBanner.style.display = 'inline-flex';
+    document.title = '🎬 معاينة حية | احتفالية الكشف عن المولود';
+    eventData = {
+        baby_name: 'إيلان',
+        sub_baby_name: 'عائلة السعيد',
+        revealed_gender: 'girl',
+        card_theme: 'girl_garden',
+        reveal_mode: 'balloon',
+        is_revealed: false,
+        has_custom_card: false
+    };
+    MAIN_BABY_NAME = eventData.baby_name;
+    SUB_BABY_NAME = eventData.sub_baby_name;
+
+    addMessageToUI({ name: 'خالة سارة', text: 'يا رب تطلع بنوتة قمر 🌸', sender_id: 'demo1' });
+    addMessageToUI({ name: 'عمو خالد', text: 'أنا متأكد إنه ولد بإذن الله 👦💙', sender_id: 'demo2' });
+    addMessageToUI({ name: 'أم محمد', text: 'متحمسين جداً للحظة الكشف!! 😍✨', sender_id: 'demo3' });
+
+    goToPage('welcome');
+}
 
 async function loadEvent() {
     if (!encodedSlug) return;
@@ -1059,7 +1273,6 @@ async function loadEvent() {
         currentTargetDateRaw = data.target_date;
         globalTargetDate = parseTargetDate(data.target_date, data.target_date_iso);
 
-        // Keep title generic until reveal
         document.title = '🎀 احتفالية الكشف عن المولود';
 
         if (data.is_revealed) {
@@ -1140,7 +1353,108 @@ function getDecoratedName(name) {
     return name.trim();
 }
 
-let lastAppliedGender = null;
+const GENDER_CONFIG = {
+    boy: {
+        icon: '👦⭐',
+        title: 'إنه ولد!',
+        decorations: '<span>⭐</span><span>🧸</span><span>🚀</span><span>👑</span><span>💎</span>',
+        message: 'اللهم بارك لنا فيه وأنبته نباتاً حسناً 🤲',
+        flowers: '💙🌟⭐👑🧸👑⭐🌟💙',
+        cardTag: 'إِنَّهُ وَلَدٌ!',
+        cardPrayer: 'اللَّهُمَّ أَنْبَتَهُ نَبَاتًا حَسَنًا',
+        pageTheme: 'boy',
+        defaultCardTheme: 'boy_balloon'
+    },
+    girl: {
+        icon: '👸🎀',
+        title: 'إنها بنت!',
+        decorations: '<span>🌸</span><span>🎀</span><span>💖</span><span>🦋</span><span>🌷</span>',
+        message: 'اللهم بارك لنا فيها وأنبتها نباتاً حسناً 🤲',
+        flowers: '🌺🌸🌷💐🌹🌺🌸🌷',
+        cardTag: 'إِنَّهَا بِنْتُ!',
+        cardPrayer: 'اللَّهُمَّ أَنْبَتَهَا نَبَاتًا حَسَنًا',
+        pageTheme: 'girl',
+        defaultCardTheme: 'girl_garden'
+    },
+    twins_boys: {
+        icon: '👦👦👑',
+        title: 'توأم أولاد!',
+        decorations: '<span>⭐</span><span>👑</span><span>🚀</span><span>🧸</span><span>💎</span>',
+        message: 'اللهم بارك لنا فيهما وأنبتهما نباتاً حسناً 🤲',
+        flowers: '💙👑🌟👦👦🌟👑💙',
+        cardTag: 'تَوْأَمُ أَوْلَادٍ!',
+        cardPrayer: 'اللَّهُمَّ أَنْبِتْهُمَا نَبَاتًا حَسَنًا',
+        pageTheme: 'boy',
+        defaultCardTheme: 'boy_royal'
+    },
+    twins_girls: {
+        icon: '👧👧🎀',
+        title: 'توأم بنات!',
+        decorations: '<span>🌸</span><span>🎀</span><span>💖</span><span>🦋</span><span>🌷</span>',
+        message: 'اللهم بارك لنا فيهما وأنبتهما نباتاً حسناً 🤲',
+        flowers: '🌺🌸👧👧🎀🌷🌹🌺',
+        cardTag: 'تَوْأَمُ بَنَاتٍ!',
+        cardPrayer: 'اللَّهُمَّ أَنْبِتْهُمَا نَبَاتًا حَسَنًا',
+        pageTheme: 'girl',
+        defaultCardTheme: 'girl_boho'
+    },
+    twins_mixed: {
+        icon: '👦👧✨',
+        title: 'توأم ولد وبنت!',
+        decorations: '<span>💙</span><span>💖</span><span>👑</span><span>🎀</span><span>✨</span>',
+        message: 'اللهم بارك لنا فيهما وأنبتهما نباتاً حسناً 🤲',
+        flowers: '💙🌸👦👧🌟🎀🌺💙',
+        cardTag: 'تَوْأَمُ وَلَدٍ وَبِنْتٍ!',
+        cardPrayer: 'اللَّهُمَّ أَنْبِتْهُمَا نَبَاتًا حَسَنًا',
+        pageTheme: 'mixed',
+        defaultCardTheme: 'girl_boho'
+    }
+};
+
+const CARD_THEMES = {
+    girl_garden: {
+        bg: "url('girl_garden.webp')",
+        ribbon: 'girl',
+        tagColor: '#ffffff',
+        prayerColor: '#5a7a52',
+        nameColor: '#c75b7a',
+        nameShadow: '0 4px 10px rgba(199, 91, 122, 0.18)',
+        subColor: '#5a7a52',
+        dateColor: '#8da883'
+    },
+    girl_boho: {
+        bg: "url('girl_boho.webp')",
+        ribbon: 'girl',
+        tagColor: '#ffffff',
+        prayerColor: '#7c5362',
+        nameColor: '#a23b5e',
+        nameShadow: '0 4px 10px rgba(162, 59, 94, 0.18)',
+        subColor: '#7c5362',
+        dateColor: '#9c7886'
+    },
+    boy_balloon: {
+        bg: "url('boy_balloon.webp')",
+        ribbon: 'boy',
+        tagColor: '#0c1d3b',
+        prayerColor: '#4a607a',
+        nameColor: '#1f487e',
+        nameShadow: '0 3px 10px rgba(255, 255, 255, 0.7)',
+        subColor: '#4a607a',
+        dateColor: '#6f88a5'
+    },
+    boy_royal: {
+        bg: "url('boy_royal.webp')",
+        ribbon: 'boy',
+        tagColor: '#0c1d3b',
+        prayerColor: '#3f5175',
+        nameColor: '#162d59',
+        nameShadow: '0 3px 10px rgba(255, 255, 255, 0.7)',
+        subColor: '#3f5175',
+        dateColor: '#5b6e94'
+    }
+};
+
+let lastAppliedStyleKey = null;
 function applyGenderStyles() {
     if (!eventData || !eventData.revealed_gender) return;
 
@@ -1149,120 +1463,73 @@ function applyGenderStyles() {
     if (cardName) cardName.textContent = getDecoratedName(MAIN_BABY_NAME);
     if (cardSubText) cardSubText.textContent = getDecoratedName(SUB_BABY_NAME);
 
-    if (lastAppliedGender === eventData.revealed_gender) return;
-    lastAppliedGender = eventData.revealed_gender;
+    const genderKey = GENDER_CONFIG[eventData.revealed_gender] ? eventData.revealed_gender : 'girl';
+    const rawTheme = eventData.card_theme || 'auto';
+    const styleKey = `${genderKey}|${rawTheme}`;
+    if (lastAppliedStyleKey === styleKey) return;
+    lastAppliedStyleKey = styleKey;
+
+    const cfg = GENDER_CONFIG[genderKey];
+    const resolvedThemeKey = (rawTheme !== 'auto' && CARD_THEMES[rawTheme]) ? rawTheme : cfg.defaultCardTheme;
+    const theme = CARD_THEMES[resolvedThemeKey];
 
     const revealIcon = document.querySelector('.reveal-icon');
     const revealTitle = document.querySelector('.reveal-title');
+    const revealDecorations = document.querySelector('.reveal-decorations');
+    const revealMessage = document.querySelector('.reveal-message');
+    const revealFlowers = document.querySelector('.reveal-flowers');
+
+    if (revealIcon) revealIcon.textContent = cfg.icon;
+    if (revealTitle) revealTitle.textContent = cfg.title;
+    if (revealDecorations) revealDecorations.innerHTML = cfg.decorations;
+    if (revealMessage) revealMessage.textContent = cfg.message;
+    if (revealFlowers) revealFlowers.textContent = cfg.flowers;
+
+    if (revealPage) {
+        revealPage.classList.remove('boy-theme', 'twins-mixed-theme');
+        if (cfg.pageTheme === 'boy') {
+            revealPage.classList.add('boy-theme');
+            revealPage.style.background = '';
+        } else if (cfg.pageTheme === 'mixed') {
+            revealPage.classList.add('twins-mixed-theme');
+            revealPage.style.background = '';
+        } else {
+            revealPage.style.background = 'linear-gradient(135deg, #1a0a2e, #2d1b4e, #1a0a2e)';
+        }
+    }
+
+    const souvenirCard = document.getElementById('souvenirCard');
+    const cardSvgContainer = document.getElementById('cardSvgContainer');
     const cardGenderTag = document.getElementById('cardGenderTag');
     const cardPrayer = document.getElementById('cardPrayer');
     const cardDate = document.getElementById('cardDate');
-    const souvenirCard = document.getElementById('souvenirCard');
-    const cardSvgContainer = document.getElementById('cardSvgContainer');
 
-    if (eventData.revealed_gender === 'boy') {
-        if (revealIcon) revealIcon.innerHTML = '👦⭐';
-        if (revealTitle) revealTitle.textContent = 'إنه ولد!';
-
-        const revealDecorations = document.querySelector('.reveal-decorations');
-        if (revealDecorations) {
-            revealDecorations.innerHTML = `<span>⭐</span><span>🧸</span><span>🚀</span><span>👑</span><span>💎</span>`;
-        }
-
-        const revealMessage = document.querySelector('.reveal-message');
-        if (revealMessage) {
-            revealMessage.textContent = 'اللهم بارك لنا فيه وأنبته نباتاً حسناً 🤲';
-        }
-
-        const revealFlowers = document.querySelector('.reveal-flowers');
-        if (revealFlowers) {
-            revealFlowers.innerHTML = '💙🌟⭐👑🧸👑⭐🌟💙';
-        }
-
-        if (revealPage) {
-            revealPage.classList.add('boy-theme');
-            revealPage.style.background = '';
-        }
-
-        if (cardGenderTag) {
-            cardGenderTag.textContent = 'إِنَّهُ وَلَدٌ!';
-            cardGenderTag.style.color = '#0c1d3b';
-        }
-
-        if (souvenirCard) {
-            souvenirCard.style.backgroundImage = "url('boy_balloon.png')";
-            souvenirCard.style.backgroundSize = "100% 100%";
-        }
-        if (cardSvgContainer) cardSvgContainer.innerHTML = BOY_RIBBON_SVG;
-
-        if (cardPrayer) {
-            cardPrayer.textContent = 'اللَّهُمَّ أَنْبَتَهُ نَبَاتًا حَسَنًا';
-            cardPrayer.style.color = '#4a607a';
-            cardPrayer.style.textShadow = 'none';
-        }
-        if (cardName) {
-            cardName.style.color = '#1f487e';
-            cardName.style.textShadow = '0 3px 10px rgba(255, 255, 255, 0.7)';
-        }
-        if (cardSubText) {
-            cardSubText.style.color = '#4a607a';
-            cardSubText.style.textShadow = 'none';
-        }
-        if (cardDate) {
-            cardDate.style.color = '#6f88a5';
-            cardDate.style.textShadow = 'none';
-        }
-    } else {
-        if (revealIcon) revealIcon.innerHTML = '👸🎀';
-        if (revealTitle) revealTitle.textContent = 'إنها بنت!';
-
-        const revealDecorations = document.querySelector('.reveal-decorations');
-        if (revealDecorations) {
-            revealDecorations.innerHTML = `<span>🌸</span><span>🎀</span><span>💖</span><span>🦋</span><span>🌷</span>`;
-        }
-
-        const revealMessage = document.querySelector('.reveal-message');
-        if (revealMessage) {
-            revealMessage.textContent = 'اللهم بارك لنا فيها وأنبتها نباتاً حسناً 🤲';
-        }
-
-        const revealFlowers = document.querySelector('.reveal-flowers');
-        if (revealFlowers) {
-            revealFlowers.innerHTML = '🌺🌸🌷💐🌹🌺🌸🌷';
-        }
-
-        if (revealPage) {
-            revealPage.classList.remove('boy-theme');
-            revealPage.style.background = 'linear-gradient(135deg, #1a0a2e, #2d1b4e, #1a0a2e)';
-        }
-
-        if (cardGenderTag) {
-            cardGenderTag.textContent = 'إِنَّهَا بِنْتُ!';
-            cardGenderTag.style.color = '#ffffff';
-        }
-
-        if (souvenirCard) {
-            souvenirCard.style.backgroundImage = "url('girl_garden.png')";
-            souvenirCard.style.backgroundSize = "100% 100%";
-        }
-        if (cardSvgContainer) cardSvgContainer.innerHTML = GIRL_RIBBON_SVG;
-
-        if (cardPrayer) {
-            cardPrayer.textContent = 'اللَّهُمَّ أَنْبَتَهَا نَبَاتًا حَسَنًا';
-            cardPrayer.style.color = '#5a7a52';
-            cardPrayer.style.textShadow = 'none';
-        }
-        if (cardName) {
-            cardName.style.color = '#c75b7a';
-            cardName.style.textShadow = '0 4px 10px rgba(199, 91, 122, 0.18)';
-        }
-        if (cardSubText) {
-            cardSubText.style.color = '#5a7a52';
-            cardSubText.style.textShadow = 'none';
-        }
-        if (cardDate) {
-            cardDate.style.color = '#8da883';
-            cardDate.style.textShadow = 'none';
-        }
+    if (souvenirCard) {
+        souvenirCard.style.backgroundImage = theme.bg;
+        souvenirCard.style.backgroundSize = '100% 100%';
+    }
+    if (cardSvgContainer) {
+        cardSvgContainer.innerHTML = theme.ribbon === 'boy' ? BOY_RIBBON_SVG : GIRL_RIBBON_SVG;
+    }
+    if (cardGenderTag) {
+        cardGenderTag.textContent = cfg.cardTag;
+        cardGenderTag.style.color = theme.tagColor;
+    }
+    if (cardPrayer) {
+        cardPrayer.textContent = cfg.cardPrayer;
+        cardPrayer.style.color = theme.prayerColor;
+        cardPrayer.style.textShadow = 'none';
+    }
+    if (cardName) {
+        cardName.style.color = theme.nameColor;
+        cardName.style.textShadow = theme.nameShadow;
+    }
+    if (cardSubText) {
+        cardSubText.style.color = theme.subColor;
+        cardSubText.style.textShadow = 'none';
+    }
+    if (cardDate) {
+        cardDate.style.color = theme.dateColor;
+        cardDate.style.textShadow = 'none';
     }
 }

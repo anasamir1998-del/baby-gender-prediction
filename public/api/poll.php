@@ -18,12 +18,29 @@ if ($slug === '') {
 $afterChat = max(0, intval($_GET['after_chat'] ?? 0));
 $afterReaction = max(0, intval($_GET['after_reaction'] ?? 0));
 
-$stmt = $pdo->prepare("SELECT e.id, e.user_id, e.baby_name, e.sub_baby_name, e.revealed_gender, e.target_date, (e.custom_card_image IS NOT NULL AND e.custom_card_image != '') AS has_custom_card, u.subscription_status, u.trial_ends_at 
+$queryFull = "SELECT e.id, e.user_id, e.baby_name, e.sub_baby_name, e.revealed_gender, e.target_date, e.card_theme, e.reveal_mode, (e.custom_card_image IS NOT NULL AND e.custom_card_image != '') AS has_custom_card, u.subscription_status, u.trial_ends_at 
     FROM events e 
     JOIN users u ON e.user_id = u.id 
-    WHERE e.slug = ?");
-$stmt->execute([$slug]);
-$event = $stmt->fetch();
+    WHERE e.slug = ?";
+
+$queryFallback = "SELECT e.id, e.user_id, e.baby_name, e.sub_baby_name, e.revealed_gender, e.target_date, (e.custom_card_image IS NOT NULL AND e.custom_card_image != '') AS has_custom_card, u.subscription_status, u.trial_ends_at 
+    FROM events e 
+    JOIN users u ON e.user_id = u.id 
+    WHERE e.slug = ?";
+
+try {
+    $stmt = $pdo->prepare($queryFull);
+    $stmt->execute([$slug]);
+    $event = $stmt->fetch();
+} catch (PDOException $e) {
+    if ($e->getCode() === '42S22') {
+        $stmt = $pdo->prepare($queryFallback);
+        $stmt->execute([$slug]);
+        $event = $stmt->fetch();
+    } else {
+        throw $e;
+    }
+}
 
 if (!$event) {
     jsonResponse(['error' => 'الاحتفالية غير موجودة'], 404);
@@ -92,6 +109,7 @@ if ($isRevealed) {
         'baby_name' => $event['baby_name'],
         'sub_baby_name' => $event['sub_baby_name'],
         'revealed_gender' => $event['revealed_gender'],
+        'card_theme' => $event['card_theme'] ?? 'auto',
         'has_custom_card' => (bool) $event['has_custom_card'],
     ];
 }
@@ -101,6 +119,7 @@ jsonResponse([
     'server_time_ms' => (int) round(microtime(true) * 1000),
     'target_date' => $event['target_date'],
     'target_date_iso' => formatTargetDateIso($event['target_date']),
+    'reveal_mode' => $event['reveal_mode'] ?? 'auto',
     'is_revealed' => $isRevealed,
     'reveal' => $revealPayload,
     'stats' => [

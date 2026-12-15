@@ -182,6 +182,116 @@ switch ($action) {
         ]);
         break;
 
+    case 'forgot_password':
+        if ($method !== 'POST') {
+            jsonResponse(['error' => 'Method not allowed'], 405);
+        }
+
+        $data = getJsonInput();
+        $emailInput = strtolower(trim((string) ($data['email'] ?? '')));
+        if ($emailInput === '') {
+            jsonResponse(['error' => 'يرجى إدخال البريد الإلكتروني'], 400);
+        }
+
+        $email = (strpos($emailInput, '@') === false) ? ($emailInput . '@baby.com') : $emailInput;
+        $stmt = $pdo->prepare("SELECT id, email FROM users WHERE email = ?");
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+
+        if ($user) {
+            try {
+                $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+                $codeHash = password_hash($code, PASSWORD_BCRYPT);
+                $expiresAt = date('Y-m-d H:i:s', strtotime('+30 minutes'));
+
+                $insertReset = function () use ($pdo, $user, $codeHash, $expiresAt) {
+                    $pdo->prepare("UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0")->execute([intval($user['id'])]);
+                    $ins = $pdo->prepare("INSERT INTO password_resets (user_id, code_hash, expires_at) VALUES (?, ?, ?)");
+                    $ins->execute([intval($user['id']), $codeHash, $expiresAt]);
+                };
+
+                try {
+                    $insertReset();
+                } catch (PDOException $e) {
+                    if ($e->getCode() === '42S02') {
+                        $pdo->exec("CREATE TABLE IF NOT EXISTS password_resets (
+                            id INT AUTO_INCREMENT PRIMARY KEY,
+                            user_id INT NOT NULL,
+                            code_hash VARCHAR(255) NOT NULL,
+                            expires_at DATETIME NOT NULL,
+                            used TINYINT(1) DEFAULT 0,
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                            INDEX idx_user_expires (user_id, expires_at)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+                        $insertReset();
+                    } else {
+                        throw $e;
+                    }
+                }
+
+                $subject = '=?UTF-8?B?' . base64_encode('رمز استعادة كلمة المرور - صانع الاحتفاليات') . '?=';
+                $body = "مرحباً،\n\nرمز استعادة كلمة المرور الخاص بك هو: $code\nصالح لمدة 30 دقيقة.\n\nإذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة.";
+                $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+                @mail($user['email'], $subject, $body, $headers);
+            } catch (Exception $e) {
+                error_log('Forgot password error: ' . $e->getMessage());
+            }
+        }
+
+        jsonResponse([
+            'success' => true,
+            'message' => 'إذا كان البريد مسجلاً لدينا، فقد تم إرسال رمز التحقق المكون من 6 أرقام إليه.'
+        ]);
+        break;
+
+    case 'reset_password':
+        if ($method !== 'POST') {
+            jsonResponse(['error' => 'Method not allowed'], 405);
+        }
+
+        $data = getJsonInput();
+        $emailInput = strtolower(trim((string) ($data['email'] ?? '')));
+        $code = trim((string) ($data['code'] ?? ''));
+        $newPassword = (string) ($data['new_password'] ?? '');
+
+        if ($emailInput === '' || $code === '' || $newPassword === '') {
+            jsonResponse(['error' => 'جميع الحقول مطلوبة'], 400);
+        }
+        if (strlen($newPassword) < 6) {
+            jsonResponse(['error' => 'يجب ألا تقل كلمة المرور الجديدة عن 6 أحرف'], 400);
+        }
+
+        $email = (strpos($emailInput, '@') === false) ? ($emailInput . '@baby.com') : $emailInput;
+        $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+
+        if (!$user) {
+            jsonResponse(['error' => 'رمز التحقق غير صحيح أو منتهي الصلاحية'], 400);
+        }
+
+        try {
+            $resetStmt = $pdo->prepare("SELECT id, code_hash, expires_at FROM password_resets WHERE user_id = ? AND used = 0 ORDER BY id DESC LIMIT 1");
+            $resetStmt->execute([intval($user['id'])]);
+            $resetRow = $resetStmt->fetch();
+        } catch (PDOException $e) {
+            jsonResponse(['error' => 'رمز التحقق غير صحيح أو منتهي الصلاحية'], 400);
+        }
+
+        if (!$resetRow || strtotime($resetRow['expires_at']) < time() || !password_verify($code, $resetRow['code_hash'])) {
+            jsonResponse(['error' => 'رمز التحقق غير صحيح أو منتهي الصلاحية'], 400);
+        }
+
+        $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
+        $pdo->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([$newHash, intval($user['id'])]);
+        $pdo->prepare("UPDATE password_resets SET used = 1 WHERE id = ?")->execute([intval($resetRow['id'])]);
+
+        jsonResponse([
+            'success' => true,
+            'message' => 'تم تغيير كلمة المرور بنجاح! يمكنك تسجيل الدخول الآن.'
+        ]);
+        break;
+
     default:
         jsonResponse(['error' => 'Action required or not supported'], 400);
 }

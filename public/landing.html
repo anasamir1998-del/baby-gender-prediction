@@ -5,10 +5,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>اصنع احتفالية الكشف عن جنس مولودك الحالمة 👶✨</title>
+    <meta name="description" content="أنشئ صفحة تفاعلية حية للكشف عن جنس المولود مع عد تنازلي، تصويت مباشر، دردشة حية، كود QR، وبطاقة تذكار مخصصة.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="اصنع احتفالية الكشف عن جنس مولودك الحالمة 👶✨">
+    <meta property="og:description" content="عد تنازلي حي، تصويت العائلة، دردشة فورية، وبطاقة ذكرى مخصصة.">
+    <meta property="og:image" content="og-preview.jpg">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
     
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👶</text></svg>">
+    <link rel="icon" href="favicon.ico">
     
     <style>
         :root {
@@ -584,9 +590,10 @@
         <span class="hero-badge">👶 احتفالية أحلامك للكشف عن جنس المولود</span>
         <h1>اصنع صفحة تفاعلية حية تشارك بها فرحتك مع العائلة! 🎈</h1>
         <p>لا داعي للطرق التقليدية بعد اليوم. أنشئ صفحة احتفاليتك الخاصة، ودع عائلتك وأحبابك يتوقعون جنس المولود مباشرة، وشاركهم الدردشة والريأكشنات الحية والعد التنازلي المثير!</p>
-        <div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center;">
             <button class="btn-primary" id="heroStartBtn">ابدأ مجاناً الآن 🚀</button>
-            <button class="btn-secondary" id="heroLoginBtn">تسجيل دخول الأدمن</button>
+            <a href="celebration.html?demo=1" class="btn-secondary" style="margin-right: 0; border-color: #ec4899; color: #db2777;">🎬 جرّب معاينة حية الآن</a>
+            <button class="btn-secondary" id="heroLoginBtn" style="margin-right: 0;">تسجيل دخول الأدمن</button>
         </div>
     </div>
 
@@ -614,13 +621,13 @@
         </div>
         <div class="feat-card">
             <span class="feat-icon">📸</span>
-            <h3>بطاقة شهادة تذكار مخصصة</h3>
-            <p>شهادة تذكارية مبهجة وعالية الجودة باسم المولود وعائلته يتم حفظها كصورة رائعة للذكرى.</p>
+            <h3>بطاقة تذكار + فرقعة البالون</h3>
+            <p>اختر من 4 تصاميم راقية للبطاقة (أو ارفع تصميمك)، مع خيار كشف تفاعلي بفرقعة البالون ودعم كامل للتوأم!</p>
         </div>
         <div class="feat-card">
             <span class="feat-icon">📊</span>
-            <h3>لوحة تحكم كاملة + تقارير</h3>
-            <p>إمكانية تغيير بيانات الحدث كاملاً، ومتابعة البيانات، وتنزيل تقارير PDF أنيقة للجمهور والتهاني.</p>
+            <h3>لوحة تحكم + QR + سحب فائز</h3>
+            <p>مشاركة سريعة عبر واتساب وكود QR للطباعة، ووضع شاشة التلفزيون (TV)، وسحب عشوائي للفائزين بالتوقع وتقارير PDF.</p>
         </div>
     </div>
 
@@ -682,7 +689,9 @@
                     <ul class="plan-features">
                         <li><strong>صفحة الحدث نشطة لمدة 5 أيام 🟢</strong></li>
                         <li>إزالة كافة قيود الفترة التجريبية.</li>
-                        <li>توليد وتحميل شهادة التذكار المخصصة للطفل.</li>
+                        <li>توليد وتحميل شهادة التذكار بـ 4 تصاميم + دعم التوأم.</li>
+                        <li>مشاركة واتساب + كود QR للطباعة + وضع شاشة التلفزيون (TV).</li>
+                        <li>أسلوب كشف تفاعلي بفرقعة البالون + قرعة سحب الفائز.</li>
                         <li>تنزيل تقارير التوقعات والدردشة بملفات PDF.</li>
                         <li><strong style="color: #db2777;">هدية: اشتراك مجاني في تطبيق تتبع الحمل 🤰✨</strong></li>
                         <li>دعم فني متكامل وسرعة استجابة متميزة.</li>
@@ -740,7 +749,40 @@
             </form>
             
             <div id="loginError" class="error-msg"></div>
+            <span class="switch-modal-link" onclick="openForgotModal()">نسيت كلمة المرور؟</span>
             <span class="switch-modal-link" onclick="switchToRegister()">ليس لديك حساب؟ سجل حساباً جديداً</span>
+        </div>
+    </div>
+
+    <!-- ============ FORGOT / RESET PASSWORD MODAL ============ -->
+    <div class="modal" id="forgotModal">
+        <div class="modal-box">
+            <button class="modal-close" onclick="closeModal('forgotModal')">✕</button>
+            <h3 class="modal-title">استعادة كلمة المرور 🔐</h3>
+
+            <form id="forgotRequestForm">
+                <div class="form-group">
+                    <label for="forgotEmail">البريد الإلكتروني:</label>
+                    <input type="email" id="forgotEmail" placeholder="example@email.com" required>
+                </div>
+                <button type="submit" class="modal-btn" id="forgotSendBtn">إرسال رمز التحقق 📩</button>
+            </form>
+
+            <form id="forgotResetForm" style="display: none; margin-top: 15px;">
+                <div class="form-group">
+                    <label for="resetCode">رمز التحقق (6 أرقام):</label>
+                    <input type="text" id="resetCode" placeholder="123456" maxlength="6" required>
+                </div>
+                <div class="form-group">
+                    <label for="resetNewPassword">كلمة المرور الجديدة:</label>
+                    <input type="password" id="resetNewPassword" placeholder="لا تقل عن 6 أحرف" required>
+                </div>
+                <button type="submit" class="modal-btn" id="forgotResetBtn">تغيير كلمة المرور ✅</button>
+            </form>
+
+            <div id="forgotMsg" class="error-msg" style="color: #059669;"></div>
+            <div id="forgotError" class="error-msg"></div>
+            <span class="switch-modal-link" onclick="openLoginModal()">العودة لتسجيل الدخول</span>
         </div>
     </div>
 
@@ -766,20 +808,37 @@
 
         function openRegisterModal() {
             closeModal('loginModal');
+            closeModal('forgotModal');
             document.getElementById('registerModal').classList.add('show');
             document.getElementById('regEmail').focus();
         }
 
         function openLoginModal() {
             closeModal('registerModal');
+            closeModal('forgotModal');
             document.getElementById('loginModal').classList.add('show');
             document.getElementById('loginEmail').focus();
+        }
+
+        function openForgotModal() {
+            closeModal('loginModal');
+            closeModal('registerModal');
+            document.getElementById('forgotRequestForm').style.display = 'block';
+            document.getElementById('forgotResetForm').style.display = 'none';
+            document.getElementById('forgotMsg').style.display = 'none';
+            document.getElementById('forgotError').style.display = 'none';
+            document.getElementById('forgotModal').classList.add('show');
+            document.getElementById('forgotEmail').focus();
         }
 
         function closeModal(modalId) {
             document.getElementById(modalId).classList.remove('show');
             document.getElementById('regError').style.display = 'none';
             document.getElementById('loginError').style.display = 'none';
+            const fErr = document.getElementById('forgotError');
+            const fMsg = document.getElementById('forgotMsg');
+            if (fErr) fErr.style.display = 'none';
+            if (fMsg) fMsg.style.display = 'none';
         }
 
         function switchToLogin() {
@@ -869,6 +928,79 @@
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'دخول للوحة التحكم 💾';
             }
+        });
+
+        // Handle Forgot Password Request
+        document.getElementById('forgotRequestForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const sendBtn = document.getElementById('forgotSendBtn');
+            const errDiv = document.getElementById('forgotError');
+            const msgDiv = document.getElementById('forgotMsg');
+            errDiv.style.display = 'none';
+            msgDiv.style.display = 'none';
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'جاري الإرسال...';
+
+            try {
+                const res = await fetch(`${API_BASE}/auth.php?action=forgot_password`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: document.getElementById('forgotEmail').value.trim() })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    msgDiv.textContent = data.message;
+                    msgDiv.style.display = 'block';
+                    document.getElementById('forgotRequestForm').style.display = 'none';
+                    document.getElementById('forgotResetForm').style.display = 'block';
+                } else {
+                    errDiv.textContent = data.error || 'تعذر إرسال الرمز';
+                    errDiv.style.display = 'block';
+                }
+            } catch (err) {
+                errDiv.textContent = 'فشل الاتصال بالخادم';
+                errDiv.style.display = 'block';
+            }
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'إرسال رمز التحقق 📩';
+        });
+
+        // Handle Password Reset Submit
+        document.getElementById('forgotResetForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const resetBtn = document.getElementById('forgotResetBtn');
+            const errDiv = document.getElementById('forgotError');
+            const msgDiv = document.getElementById('forgotMsg');
+            errDiv.style.display = 'none';
+            msgDiv.style.display = 'none';
+            resetBtn.disabled = true;
+            resetBtn.textContent = 'جاري التغيير...';
+
+            try {
+                const res = await fetch(`${API_BASE}/auth.php?action=reset_password`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: document.getElementById('forgotEmail').value.trim(),
+                        code: document.getElementById('resetCode').value.trim(),
+                        new_password: document.getElementById('resetNewPassword').value
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    msgDiv.textContent = data.message;
+                    msgDiv.style.display = 'block';
+                    document.getElementById('forgotResetForm').style.display = 'none';
+                } else {
+                    errDiv.textContent = data.error || 'رمز التحقق غير صحيح';
+                    errDiv.style.display = 'block';
+                }
+            } catch (err) {
+                errDiv.textContent = 'فشل الاتصال بالخادم';
+                errDiv.style.display = 'block';
+            }
+            resetBtn.disabled = false;
+            resetBtn.textContent = 'تغيير كلمة المرور ✅';
         });
     </script>
 
